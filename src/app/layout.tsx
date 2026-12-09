@@ -1,0 +1,47 @@
+import type { Metadata } from "next";
+import { Anton, Archivo, JetBrains_Mono } from "next/font/google";
+import "./globals.css";
+
+const anton = Anton({
+  weight: "400",
+  subsets: ["latin"],
+  variable: "--font-anton",
+  display: "swap",
+});
+
+const archivo = Archivo({
+  weight: ["400", "500", "600", "700", "800"],
+  subsets: ["latin"],
+  variable: "--font-archivo",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  weight: ["400", "500", "700"],
+  subsets: ["latin"],
+  variable: "--font-mono",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: "THE STAGE 1 — Run For A Healthier Bengaluru | Marathon & Event Portal",
+  description:
+    "Official marathon registration and event experience by THE STAGE 1 at MES Ground, Bengaluru. Register for 5 KM or 10 KM — T-Shirt, Bib & Refreshments inclusive.",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html
+      lang="en"
+      className={`${anton.variable} ${archivo.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="min-h-screen overflow-x-clip bg-white text-[#0C2D48] antialiased">
+        {children}
+      </body>
+    </html>
+  );
+}

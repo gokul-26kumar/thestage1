@@ -1,0 +1,56 @@
+import { CheckCircle2 } from "lucide-react";
+import { RegistrationForm } from "@/components/registration-form";
+import { SiteFooter } from "@/components/site-footer";
+import { SiteNavbar } from "@/components/site-navbar";
+import { EVENT_DETAILS, PACKAGES, type PackageType } from "@/lib/constants";
+import { getRemainingCapacitySummary } from "@/lib/data/repository";
+
+export const dynamic = "force-dynamic";
+
+export default async function RegisterPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string }>;
+}) {
+  const [capacity, params] = await Promise.all([
+    getRemainingCapacitySummary(),
+    searchParams,
+  ]);
+
+  const rawCategory = (params.category || "").toLowerCase();
+  const initialCategory: PackageType =
+    rawCategory in PACKAGES ? (rawCategory as PackageType) : "5k";
+
+  return (
+    <div className="min-h-screen bg-[#FFFFFF] text-[#0C2D48]">
+      <SiteNavbar />
+
+      <main className="bg-[#FFFFFF] px-4 py-8 sm:px-6 lg:py-10">
+        <div className="mx-auto max-w-6xl">
+          <header className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#10B981] px-3 py-1 text-xs font-bold text-white shadow-xs">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Registration Open • {EVENT_DETAILS.eventShortDate}
+              </span>
+              <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-[#0C2D48] sm:text-3xl">
+                {EVENT_DETAILS.eventTitle} — Runner Registration
+              </h1>
+              <p className="mt-1 text-sm text-[#475569]">
+                {EVENT_DETAILS.venueName} • {EVENT_DETAILS.inclusions}
+              </p>
+            </div>
+          </header>
+
+          <RegistrationForm
+            remainingCapacity={capacity.remainingCapacity}
+            maxCapacity={capacity.maxCapacity}
+            initialCategory={initialCategory}
+          />
+        </div>
+      </main>
+
+      <SiteFooter />
+    </div>
+  );
+}

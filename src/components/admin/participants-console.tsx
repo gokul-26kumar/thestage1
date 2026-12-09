@@ -1,0 +1,452 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Download, Eye, Loader2, Search, X } from "lucide-react";
+import {
+  formatInrFromPaise,
+  PACKAGES,
+  PAYMENT_STATUS_LABELS,
+  PAYMENT_STATUSES,
+  TSHIRT_SIZES,
+} from "@/lib/constants";
+import type { ParticipantRecord, ParticipantWithAttempts } from "@/lib/types";
+import { StatusBadge } from "@/components/status-badge";
+
+export function ParticipantsConsole() {
+  const [search, setSearch] = useState("");
+  const [packageId, setPackageId] = useState("all");
+  const [tshirtSize, setTshirtSize] = useState("all");
+  const [paymentStatus, setPaymentStatus] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [page, setPage] = useState(1);
+
+  const [items, setItems] = useState<ParticipantRecord[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedDetail, setSelectedDetail] = useState<ParticipantWithAttempts | null>(
+    null
+  );
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  const buildQuery = useCallback(
+    (includePage = true) => {
+      const qs = new URLSearchParams();
+      if (search.trim()) qs.set("search", search.trim());
+      if (packageId !== "all") qs.set("packageId", packageId);
+      if (tshirtSize !== "all") qs.set("tshirtSize", tshirtSize);
+      if (paymentStatus !== "all") qs.set("paymentStatus", paymentStatus);
+      if (dateFrom) qs.set("dateFrom", dateFrom);
+      if (dateTo) qs.set("dateTo", dateTo);
+      if (includePage) {
+        qs.set("page", String(page));
+        qs.set("pageSize", "25");
+      }
+      return qs;
+    },
+    [search, packageId, tshirtSize, paymentStatus, dateFrom, dateTo, page]
+  );
+
+  const fetchParticipants = useCallback(async () => {
+    const res = await fetch(`/api/admin/participants?${buildQuery(true).toString()}`);
+    const data = (await res.json()) as {
+      items?: ParticipantRecord[];
+      total?: number;
+      error?: string;
+    };
+    if (!res.ok) {
+      throw new Error(data.error || "Failed to load participants.");
+    }
+    return { items: data.items ?? [], total: data.total ?? 0 };
+  }, [buildQuery]);
+
+  useEffect(() => {
+    let active = true;
+    fetchParticipants()
+      .then((res) => {
+        if (!active) return;
+        setItems(res.items);
+        setTotal(res.total);
+        setError(null);
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : "Network error loading participants.");
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [fetchParticipants]);
+
+  const openDetail = async (participantId: string) => {
+    setDetailLoading(true);
+    try {
+      const res = await fetch(
+        `/api/admin/participants?id=${encodeURIComponent(participantId)}`
+      );
+      if (res.ok) {
+        const data = (await res.json()) as ParticipantWithAttempts;
+        setSelectedDetail(data);
+      }
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const exportUrl = `/api/admin/participants?format=csv&${buildQuery(false).toString()}`;
+  const totalPages = Math.max(1, Math.ceil(total / 25));
+
+  return (
+    <div className="space-y-5">
+      {/* Filter Bar */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+          <div className="lg:col-span-2">
+            <label className="block text-[11px] font-semibold uppercase text-slate-500">
+              Search (Name / Mobile / Reg ID)
+            </label>
+            <div className="relative mt-1">
+              <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search participants..."
+                className="w-full rounded-xl border border-slate-300 py-2 pr-3 pl-9 text-xs outline-none focus:border-indigo-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold uppercase text-slate-500">
+              Race Category
+            </label>
+            <select
+              value={packageId}
+              onChange={(e) => {
+                setPackageId(e.target.value);
+                setPage(1);
+              }}
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+            >
+              <option value="all">All Categories</option>
+              {(Object.keys(PACKAGES) as Array<keyof typeof PACKAGES>).map((k) => (
+                <option key={k} value={k}>
+                  {PACKAGES[k].label} (₹{PACKAGES[k].amountInr})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold uppercase text-slate-500">
+              T-Shirt Size
+            </label>
+            <select
+              value={tshirtSize}
+              onChange={(e) => {
+                setTshirtSize(e.target.value);
+                setPage(1);
+              }}
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+            >
+              <option value="all">All Sizes</option>
+              {TSHIRT_SIZES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold uppercase text-slate-500">
+              Payment Status
+            </label>
+            <select
+              value={paymentStatus}
+              onChange={(e) => {
+                setPaymentStatus(e.target.value);
+                setPage(1);
+              }}
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+            >
+              <option value="all">All Statuses</option>
+              {PAYMENT_STATUSES.map((st) => (
+                <option key={st} value={st}>
+                  {PAYMENT_STATUS_LABELS[st]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-end">
+            <a
+              href={exportUrl}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export CSV
+            </a>
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3">
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-slate-500">From:</span>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => {
+                setDateFrom(e.target.value);
+                setPage(1);
+              }}
+              className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs"
+            />
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-slate-500">To:</span>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => {
+                setDateTo(e.target.value);
+                setPage(1);
+              }}
+              className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs"
+            />
+          </div>
+          <span className="ml-auto text-xs text-slate-500">
+            Showing {items.length} of {total} matching participants
+          </span>
+        </div>
+      </div>
+
+      {error && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+          {error}
+        </div>
+      )}
+
+      {/* Table */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+              <tr>
+                <th className="px-4 py-3 font-semibold">Reg ID</th>
+                <th className="px-4 py-3 font-semibold">Participant</th>
+                <th className="px-4 py-3 font-semibold">Mobile / City</th>
+                <th className="px-4 py-3 font-semibold">T-Shirt</th>
+                <th className="px-4 py-3 font-semibold">Package</th>
+                <th className="px-4 py-3 font-semibold">Status</th>
+                <th className="px-4 py-3 font-semibold">Registered</th>
+                <th className="px-4 py-3 text-right font-semibold">Details</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
+                    <Loader2 className="mx-auto h-5 w-5 animate-spin text-indigo-600" />
+                  </td>
+                </tr>
+              ) : items.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
+                    No participants match your current filters.
+                  </td>
+                </tr>
+              ) : (
+                items.map((p) => (
+                  <tr key={p.participant_id} className="hover:bg-slate-50/60">
+                    <td className="px-4 py-3 font-mono font-semibold text-slate-900">
+                      {p.registration_id}
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-slate-900">{p.full_name}</p>
+                      <p className="text-[11px] text-slate-500">{p.email}</p>
+                    </td>
+                    <td className="px-4 py-3 text-slate-700">
+                      <p>{p.mobile}</p>
+                      <p className="text-[11px] text-slate-500">{p.city}</p>
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-slate-800">
+                      {p.tshirt_size}
+                    </td>
+                    <td className="px-4 py-3 text-slate-800">
+                      {PACKAGES[p.package].label} ({formatInrFromPaise(p.amount)})
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge status={p.payment_status} />
+                    </td>
+                    <td className="px-4 py-3 text-slate-500">
+                      {new Date(p.created_at).toLocaleDateString("en-IN")}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => openDetail(p.participant_id)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        View
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-xs">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+              className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <span className="text-slate-600">
+              Page {page} of {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={page >= totalPages}
+              onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+              className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Participant Detail Modal */}
+      {(selectedDetail || detailLoading) && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  {selectedDetail?.participant.full_name || "Loading..."}
+                </h2>
+                {selectedDetail && (
+                  <p className="font-mono text-xs text-slate-500">
+                    {selectedDetail.participant.registration_id}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedDetail(null)}
+                className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {detailLoading ? (
+              <div className="py-8 text-center">
+                <Loader2 className="mx-auto h-6 w-6 animate-spin text-indigo-600" />
+              </div>
+            ) : (
+              selectedDetail && (
+                <div className="mt-4 space-y-5 text-xs">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <span className="text-slate-500">Age / Gender:</span>{" "}
+                      <strong className="text-slate-900">
+                        {selectedDetail.participant.age} /{" "}
+                        {selectedDetail.participant.gender}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">City:</span>{" "}
+                      <strong className="text-slate-900">
+                        {selectedDetail.participant.city}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Mobile:</span>{" "}
+                      <strong className="text-slate-900">
+                        {selectedDetail.participant.mobile}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">WhatsApp:</span>{" "}
+                      <strong className="text-slate-900">
+                        {selectedDetail.participant.whatsapp}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Email:</span>{" "}
+                      <strong className="text-slate-900">
+                        {selectedDetail.participant.email}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Emergency Contact:</span>{" "}
+                      <strong className="text-rose-700">
+                        {selectedDetail.participant.emergency_contact}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">T-Shirt Size:</span>{" "}
+                      <strong className="text-slate-900">
+                        {selectedDetail.participant.tshirt_size}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Package:</span>{" "}
+                      <strong className="text-slate-900">
+                        {PACKAGES[selectedDetail.participant.package].label} (
+                        {formatInrFromPaise(selectedDetail.participant.amount)})
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="mb-2 font-bold text-slate-900">Payment Attempts</h3>
+                    <div className="space-y-2">
+                      {selectedDetail.paymentAttempts.map((a) => (
+                        <div
+                          key={a.payment_id}
+                          className="rounded-xl border border-slate-200 bg-slate-50 p-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono font-semibold text-slate-800">
+                              {a.merchant_reference_id}
+                            </span>
+                            <StatusBadge status={a.payment_status} />
+                          </div>
+                          <div className="mt-1.5 grid gap-1 text-[11px] text-slate-600 sm:grid-cols-2">
+                            <span>Txn ID: {a.transaction_id || "—"}</span>
+                            <span>Order ID: {a.provider_order_id || "—"}</span>
+                            <span>Source: {a.source}</span>
+                            <span>
+                              Updated: {new Date(a.updated_at).toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,89 @@
+import {
+  applyVerifiedPaymentTransition,
+  lookupPublicStatus,
+} from "@/lib/data/repository";
+import { getPhonePeMode } from "@/lib/env";
+import { verifyPhonePeTransactionStatus } from "@/lib/phonepe/client";
+import { verifyStatusToken } from "@/lib/security/status-token";
+import { PaymentStatusClient } from "@/components/payment-status-client";
+import { SiteFooter } from "@/components/site-footer";
+import { SiteNavbar } from "@/components/site-navbar";
+
+export const dynamic = "force-dynamic";
+
+export default async function PaymentStatusPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ref?: string; token?: string }>;
+}) {
+  const params = await searchParams;
+  const ref = (params.ref || "").trim().toUpperCase();
+  const token = (params.token || "").trim();
+
+  let initialStatus = null;
+  if (ref && token && verifyStatusToken(ref, token)) {
+    initialStatus = await lookupPublicStatus({
+      registrationId: ref,
+      validToken: true,
+    });
+
+    if (
+      initialStatus &&
+      getPhonePeMode() === "api" &&
+      initialStatus.merchantReferenceId &&
+      ["pending", "link_generated", "link_sent", "processing"].includes(
+        initialStatus.paymentStatus
+      )
+    ) {
+      const liveCheck = await verifyPhonePeTransactionStatus(
+        initialStatus.merchantReferenceId
+      );
+      if (
+        liveCheck &&
+        liveCheck.paymentStatus !== initialStatus.paymentStatus &&
+        (liveCheck.paymentStatus !== "paid" ||
+          (liveCheck.verified && liveCheck.transactionId))
+      ) {
+        await applyVerifiedPaymentTransition({
+          merchantReferenceId: initialStatus.merchantReferenceId,
+          newStatus: liveCheck.paymentStatus,
+          providerOrderId: liveCheck.providerOrderId,
+          transactionId: liveCheck.transactionId,
+          metadata: { syncedOnCheckoutReturn: true },
+        });
+        initialStatus = await lookupPublicStatus({
+          registrationId: ref,
+          validToken: true,
+        });
+      }
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-[#FFFFFF] text-[#0C2D48]">
+      <SiteNavbar />
+
+      <main className="px-4 py-8 sm:px-6 lg:py-12">
+        <div className="mx-auto max-w-2xl">
+          <header className="mb-6">
+            <span className="inline-flex items-center rounded-full bg-[#E0F2FE] px-3 py-1 text-xs font-bold text-[#0C2D48]">
+              THE STAGE 1 • Race Pass & Payment Verification
+            </span>
+            <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-[#0C2D48]">
+              Payment & Race Pass Status
+            </h1>
+          </header>
+
+          <PaymentStatusClient
+            initialStatus={initialStatus}
+            initialRef={ref}
+            initialToken={token}
+            isMockMode={getPhonePeMode() === "mock" && process.env.NODE_ENV !== "production"}
+          />
+        </div>
+      </main>
+
+      <SiteFooter />
+    </div>
+  );
+}

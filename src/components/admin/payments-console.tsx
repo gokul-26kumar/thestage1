@@ -1,0 +1,570 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  CheckCircle2,
+  Download,
+  Loader2,
+  RefreshCw,
+  Search,
+  Upload,
+  Wrench,
+  X,
+} from "lucide-react";
+import {
+  formatInrFromPaise,
+  PAYMENT_STATUS_LABELS,
+  PAYMENT_STATUSES,
+  type PaymentStatus,
+} from "@/lib/constants";
+import type { PaymentAttemptWithParticipant } from "@/lib/types";
+import { StatusBadge } from "@/components/status-badge";
+
+interface ReconcilePreviewItem {
+  merchantReferenceId: string;
+  currentStatus: string;
+  newStatus: PaymentStatus;
+  transactionId?: string;
+  willApply: boolean;
+  reason: string;
+}
+
+export function PaymentsConsole() {
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const [items, setItems] = useState<PaymentAttemptWithParticipant[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Bulk reconcile CSV state
+  const [csvText, setCsvText] = useState("");
+  const [reconcileReason, setReconcileReason] = useState(
+    "PhonePe Bulk Payment Links reconciliation"
+  );
+  const [previewRows, setPreviewRows] = useState<ReconcilePreviewItem[] | null>(null);
+  const [reconciling, setReconciling] = useState(false);
+
+  // Manual correction modal
+  const [editingAttempt, setEditingAttempt] =
+    useState<PaymentAttemptWithParticipant | null>(null);
+  const [manualStatus, setManualStatus] = useState<PaymentStatus>("paid");
+  const [manualTxnId, setManualTxnId] = useState("");
+  const [manualOrderId, setManualOrderId] = useState("");
+  const [manualLink, setManualLink] = useState("");
+  const [manualReason, setManualReason] = useState("");
+  const [savingManual, setSavingManual] = useState(false);
+
+  const fetchPaymentsData = useCallback(async () => {
+    const qs = new URLSearchParams();
+    if (statusFilter !== "all") qs.set("status", statusFilter);
+    if (search.trim()) qs.set("search", search.trim());
+
+    const res = await fetch(`/api/admin/payments?${qs.toString()}`);
+    const data = (await res.json()) as {
+      items?: PaymentAttemptWithParticipant[];
+      error?: string;
+    };
+    if (!res.ok) {
+      throw new Error(data.error || "Failed to load payment attempts.");
+    }
+    return data.items ?? [];
+  }, [statusFilter, search]);
+
+  const loadPayments = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const rows = await fetchPaymentsData();
+      setItems(rows);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Network error loading payment attempts.");
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchPaymentsData]);
+
+  useEffect(() => {
+    let active = true;
+    fetchPaymentsData()
+      .then((rows) => {
+        if (!active) return;
+        setItems(rows);
+        setError(null);
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : "Network error loading payment attempts.");
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [fetchPaymentsData]);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    setCsvText(text);
+    setPreviewRows(null);
+  };
+
+  const runReconcile = async (previewOnly: boolean) => {
+    setReconciling(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/admin/payments/reconcile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          csvText,
+          previewOnly,
+          reason: reconcileReason,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        preview?: ReconcilePreviewItem[];
+        updatedCount?: number;
+        skippedCount?: number;
+      };
+      if (!res.ok) {
+        setError(data.error || "Reconciliation failed.");
+        return;
+      }
+
+      if (previewOnly) {
+        setPreviewRows(data.preview ?? []);
+      } else {
+        setPreviewRows(null);
+        setCsvText("");
+        setMessage(
+          `Reconciliation complete: ${data.updatedCount ?? 0} updated, ${
+            data.skippedCount ?? 0
+          } skipped.`
+        );
+        await loadPayments();
+      }
+    } finally {
+      setReconciling(false);
+    }
+  };
+
+  const handleVerifyStatusApi = async (merchantReferenceId: string) => {
+    setError(null);
+    setMessage(null);
+    const res = await fetch("/api/admin/payments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ merchantReferenceId }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setError(data.error || "Unable to verify status with PhonePe API.");
+      return;
+    }
+    setMessage(`Synced latest PhonePe status for ${merchantReferenceId}.`);
+    await loadPayments();
+  };
+
+  const handleManualSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingAttempt) return;
+    setSavingManual(true);
+    setError(null);
+    setMessage(null);
+
+    try {
+      const res = await fetch("/api/admin/payments/manual-update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          merchantReferenceId: editingAttempt.merchant_reference_id,
+          newStatus: manualStatus,
+          transactionId: manualTxnId,
+          providerOrderId: manualOrderId,
+          paymentLink: manualLink,
+          reason: manualReason,
+        }),
+      });
+
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error || "Manual update failed.");
+        return;
+      }
+
+      setMessage(
+        `Updated ${editingAttempt.merchant_reference_id} to ${PAYMENT_STATUS_LABELS[manualStatus]} (logged in audit trail).`
+      );
+      setEditingAttempt(null);
+      await loadPayments();
+    } finally {
+      setSavingManual(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {message && (
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900">
+          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+          {message}
+        </div>
+      )}
+      {error && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+          {error}
+        </div>
+      )}
+
+      {/* Bulk PhonePe CSV Export + Reconciliation */}
+      <div className="grid gap-5 lg:grid-cols-2">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-sm font-bold text-slate-900">
+            1. PhonePe Bulk Payment Links Export
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+            Export pending registrations with unique merchant reference IDs to upload into the
+            PhonePe Bulk Payment Links dashboard.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <a
+              href="/api/admin/payments/bulk-export"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download Pending CSV
+            </a>
+            <a
+              href="/api/admin/payments/bulk-export?markGenerated=1"
+              onClick={() => setTimeout(() => void loadPayments(), 800)}
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download & Mark Link Generated
+            </a>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-sm font-bold text-slate-900">
+            2. Reconcile PhonePe Transactions (CSV)
+          </h2>
+          <p className="mt-1 text-xs text-slate-600">
+            Upload or paste a PhonePe report CSV containing{" "}
+            <code>merchant_reference_id</code>, <code>payment_status</code>, and{" "}
+            <code>transaction_id</code> (required for Paid).
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+              <Upload className="h-3.5 w-3.5" />
+              Choose CSV File
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                onChange={handleFileUpload}
+                className="hidden"
+              />
+            </label>
+            <input
+              type="text"
+              value={reconcileReason}
+              onChange={(e) => setReconcileReason(e.target.value)}
+              placeholder="Audit note..."
+              className="flex-1 rounded-xl border border-slate-300 px-3 py-1.5 text-xs"
+            />
+          </div>
+          <textarea
+            rows={3}
+            value={csvText}
+            onChange={(e) => {
+              setCsvText(e.target.value);
+              setPreviewRows(null);
+            }}
+            placeholder="merchant_reference_id,payment_status,transaction_id,payment_link"
+            className="mt-3 w-full rounded-xl border border-slate-300 p-2.5 font-mono text-[11px]"
+          />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={!csvText.trim() || reconciling}
+              onClick={() => runReconcile(true)}
+              className="rounded-xl border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+            >
+              Preview Changes
+            </button>
+            <button
+              type="button"
+              disabled={!csvText.trim() || reconciling}
+              onClick={() => runReconcile(false)}
+              className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            >
+              Apply Reconciliation
+            </button>
+          </div>
+
+          {previewRows && (
+            <div className="mt-3 max-h-40 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2 text-[11px]">
+              {previewRows.map((row) => (
+                <div
+                  key={row.merchantReferenceId}
+                  className="flex items-center justify-between border-b border-slate-200/60 py-1 last:border-0"
+                >
+                  <span className="font-mono font-semibold">{row.merchantReferenceId}</span>
+                  <span>
+                    {row.currentStatus} → <strong>{row.newStatus}</strong> ({row.reason})
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by merchant ref, transaction ID, reg ID, or name..."
+            className="w-full rounded-xl border border-slate-300 py-2 pr-3 pl-9 text-xs"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+        >
+          <option value="all">All Statuses</option>
+          {PAYMENT_STATUSES.map((st) => (
+            <option key={st} value={st}>
+              {PAYMENT_STATUS_LABELS[st]}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={() => void loadPayments()}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          Refresh
+        </button>
+      </div>
+
+      {/* Payment Attempts Table */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+              <tr>
+                <th className="px-4 py-3 font-semibold">Merchant Ref ID</th>
+                <th className="px-4 py-3 font-semibold">Participant</th>
+                <th className="px-4 py-3 font-semibold">Amount</th>
+                <th className="px-4 py-3 font-semibold">Status</th>
+                <th className="px-4 py-3 font-semibold">PhonePe Txn / Order ID</th>
+                <th className="px-4 py-3 font-semibold">Updated</th>
+                <th className="px-4 py-3 text-right font-semibold">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center">
+                    <Loader2 className="mx-auto h-5 w-5 animate-spin text-indigo-600" />
+                  </td>
+                </tr>
+              ) : items.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                    No payment records found.
+                  </td>
+                </tr>
+              ) : (
+                items.map((item) => (
+                  <tr key={item.payment_id} className="hover:bg-slate-50/60">
+                    <td className="px-4 py-3">
+                      <p className="font-mono font-semibold text-slate-900">
+                        {item.merchant_reference_id}
+                      </p>
+                      <p className="text-[11px] text-slate-500">Source: {item.source}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-slate-900">
+                        {item.participant?.full_name ?? "—"}
+                      </p>
+                      <p className="font-mono text-[11px] text-slate-500">
+                        {item.participant?.registration_id ?? "—"}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-slate-900">
+                      {formatInrFromPaise(item.amount)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge status={item.payment_status} />
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[11px] text-slate-700">
+                      <p>Txn: {item.transaction_id || "—"}</p>
+                      <p className="text-slate-500">Order: {item.provider_order_id || "—"}</p>
+                    </td>
+                    <td className="px-4 py-3 text-slate-500">
+                      {new Date(item.updated_at).toLocaleString("en-IN")}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleVerifyStatusApi(item.merchant_reference_id)}
+                          className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                          title="Verify via PhonePe Status API"
+                        >
+                          Verify API
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingAttempt(item);
+                            setManualStatus(item.payment_status);
+                            setManualTxnId(item.transaction_id || "");
+                            setManualOrderId(item.provider_order_id || "");
+                            setManualLink(item.payment_link || "");
+                            setManualReason("");
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                        >
+                          <Wrench className="h-3 w-3" />
+                          Update
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Manual Status Correction Modal */}
+      {editingAttempt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Manual Payment Reconciliation
+                </h2>
+                <p className="font-mono text-xs text-slate-500">
+                  {editingAttempt.merchant_reference_id}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingAttempt(null)}
+                className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleManualSubmit} className="mt-4 space-y-3.5 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700">New Status</label>
+                <select
+                  value={manualStatus}
+                  onChange={(e) => setManualStatus(e.target.value as PaymentStatus)}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2"
+                >
+                  {PAYMENT_STATUSES.map((st) => (
+                    <option key={st} value={st}>
+                      {PAYMENT_STATUS_LABELS[st]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700">
+                  Verified PhonePe Transaction ID{" "}
+                  {manualStatus === "paid" ? "(Required for Paid)" : "(Optional)"}
+                </label>
+                <input
+                  type="text"
+                  value={manualTxnId}
+                  onChange={(e) => setManualTxnId(e.target.value)}
+                  required={manualStatus === "paid"}
+                  placeholder="e.g. T2612081234567890"
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700">
+                  Provider Order ID (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={manualOrderId}
+                  onChange={(e) => setManualOrderId(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700">
+                  Payment Link URL (Optional)
+                </label>
+                <input
+                  type="url"
+                  value={manualLink}
+                  onChange={(e) => setManualLink(e.target.value)}
+                  placeholder="https://phon.pe/..."
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700">
+                  Audit Reason (Required)
+                </label>
+                <textarea
+                  rows={2}
+                  required
+                  value={manualReason}
+                  onChange={(e) => setManualReason(e.target.value)}
+                  placeholder="Verified settlement in PhonePe merchant dashboard..."
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingAttempt(null)}
+                  className="rounded-xl border border-slate-300 px-4 py-2 font-semibold text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingManual}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                >
+                  {savingManual && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Save Verified Update
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
