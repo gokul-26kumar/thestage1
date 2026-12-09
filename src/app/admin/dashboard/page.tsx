@@ -77,8 +77,9 @@ export default async function AdminDashboardPage() {
         <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
           <strong>Temporary In-Memory Mode:</strong> Supabase environment variables are not
           configured yet. Add <code>NEXT_PUBLIC_SUPABASE_URL</code>,{" "}
-          <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>, and <code>SUPABASE_SERVICE_ROLE_KEY</code>{" "}
-          for persistent database storage.
+          <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> (or <code>ANON_KEY</code>), and{" "}
+          <code>SUPABASE_SECRET_KEY</code> (or <code>SERVICE_ROLE_KEY</code>) for persistent
+          database storage.
         </div>
       )}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
