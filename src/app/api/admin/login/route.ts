@@ -47,35 +47,53 @@ export async function POST(request: Request) {
     }
 
     const token = signDevAdminSession(normalizedEmail);
+    const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+    const isHttps = proto === "https" || request.url.startsWith("https://");
+
     const response = NextResponse.json({ ok: true, email: normalizedEmail });
     response.cookies.set(DEV_ADMIN_COOKIE, token, {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: isHttps,
       path: "/",
       maxAge: 60 * 60 * 12,
     });
     return response;
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: normalizedEmail,
-    password: parsed.data.password,
-  });
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: normalizedEmail,
+      password: parsed.data.password,
+    });
 
-  if (error || !data.user) {
-    return NextResponse.json({ error: "Invalid administrator credentials." }, { status: 401 });
-  }
+    if (error || !data.user) {
+      return NextResponse.json(
+        { error: "Invalid administrator credentials." },
+        { status: 401 }
+      );
+    }
 
-  const role = (data.user.app_metadata as Record<string, unknown> | undefined)?.role;
-  if (role !== "admin") {
-    await supabase.auth.signOut();
+    const role = (data.user.app_metadata as Record<string, unknown> | undefined)?.role;
+    if (role !== "admin") {
+      await supabase.auth.signOut();
+      return NextResponse.json(
+        { error: "This account does not have administrator access." },
+        { status: 403 }
+      );
+    }
+
+    return NextResponse.json({ ok: true, email: normalizedEmail });
+  } catch (err) {
     return NextResponse.json(
-      { error: "This account does not have administrator access." },
-      { status: 403 }
+      {
+        error:
+          err instanceof Error
+            ? `Authentication service error: ${err.message}`
+            : "Unable to sign in with Supabase Auth.",
+      },
+      { status: 500 }
     );
   }
-
-  return NextResponse.json({ ok: true, email: normalizedEmail });
 }

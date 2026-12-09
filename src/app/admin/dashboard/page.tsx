@@ -8,6 +8,7 @@ import {
   listParticipants,
   listRecentAuditLogs,
 } from "@/lib/data/repository";
+import { getStorageMode } from "@/lib/env";
 import { requireAdminSession } from "@/lib/security/admin-guard";
 
 export const dynamic = "force-dynamic";
@@ -72,6 +73,14 @@ export default async function AdminDashboardPage() {
       title="Dashboard Overview"
       subtitle="Live registration capacity, verified revenue, and automatic data retention (auto-deletes after February 20, 2027)."
     >
+      {getStorageMode() === "memory" && (
+        <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <strong>Temporary In-Memory Mode:</strong> Supabase environment variables are not
+          configured yet. Add <code>NEXT_PUBLIC_SUPABASE_URL</code>,{" "}
+          <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>, and <code>SUPABASE_SERVICE_ROLE_KEY</code>{" "}
+          for persistent database storage.
+        </div>
+      )}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((card) => (
           <div

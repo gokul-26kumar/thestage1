@@ -25,8 +25,7 @@ $includeFiles = @(
   "eslint.config.mjs",
   ".nvmrc",
   ".gitignore",
-  "README.md",
-  "hostinger.env.txt"
+  "README.md"
 )
 foreach ($f in $includeFiles) {
   $srcFile = Join-Path $root $f
