@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 async function main() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  const adminEmail = (process.env.ADMIN_EMAIL || "admin@thestage1.in").trim().toLowerCase();
+  const adminEmail = (process.env.ADMIN_EMAIL || "gokulkumarsk1@gmail.com").trim().toLowerCase();
   const adminPassword = process.env.ADMIN_INITIAL_PASSWORD?.trim();
 
   if (!url || !serviceKey) {

@@ -40,7 +40,7 @@ export function getWebhookAuthMode(): WebhookAuthMode {
 }
 
 export function getAdminEmail(): string {
-  return (process.env.ADMIN_EMAIL || "admin@thestage1.in").trim().toLowerCase();
+  return (process.env.ADMIN_EMAIL || "gokulkumarsk1@gmail.com").trim().toLowerCase();
 }
 
 export function getDevAdminPassword(): string {
