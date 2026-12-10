@@ -9,7 +9,6 @@ import {
   Shirt,
   Ticket,
   Trophy,
-  Users,
   Utensils,
 } from "lucide-react";
 import { BengaluruRouteGlobe } from "@/components/animations/bengaluru-route-globe";
@@ -21,7 +20,6 @@ import { CountdownTimer } from "@/components/countdown-timer";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNavbar } from "@/components/site-navbar";
 import { EVENT_DETAILS, PACKAGES, type PackageType } from "@/lib/constants";
-import { getRemainingCapacitySummary } from "@/lib/data/repository";
 
 export const dynamic = "force-dynamic";
 
@@ -44,9 +42,7 @@ const FAQS = [
   },
 ];
 
-export default async function HomePage() {
-  const capacity = await getRemainingCapacitySummary();
-
+export default function HomePage() {
   return (
     <div className="min-h-screen bg-[#FFFFFF] text-[#0C2D48]">
       <SiteNavbar />
@@ -77,11 +73,6 @@ export default async function HomePage() {
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#10B981] px-3.5 py-1 text-xs font-bold text-white shadow-xs">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   Registration Open
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#38BDF8]/50 bg-[#E0F2FE] px-3 py-1 text-xs font-bold text-[#0C2D48]">
-                  <Users className="h-3.5 w-3.5 text-[#0C2D48]" />
-                  {capacity.remainingCapacity.toLocaleString("en-IN")} /{" "}
-                  {capacity.maxCapacity.toLocaleString("en-IN")} spots left
                 </span>
               </div>
 

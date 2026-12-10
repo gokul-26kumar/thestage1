@@ -302,10 +302,6 @@ export function RegistrationForm({
                   </p>
                 </div>
               </div>
-              <span className="rounded-full bg-[#10B981]/15 px-3 py-1 text-xs font-bold text-[#10B981]">
-                {remainingCapacity.toLocaleString("en-IN")} /{" "}
-                {maxCapacity.toLocaleString("en-IN")} slots left
-              </span>
             </div>
 
             {serverError && (
