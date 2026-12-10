@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   CheckCircle2,
+  Copy,
   ExternalLink,
   Loader2,
   QrCode,
@@ -29,6 +30,7 @@ export function QrPaymentPanel({
   const [utr, setUtr] = useState(registration.submittedUtr || "");
   const [confirmedPaid, setConfirmedPaid] = useState(Boolean(registration.submittedUtr));
   const [submitting, setSubmitting] = useState(false);
+  const [copiedUpi, setCopiedUpi] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const resolvedToken = (() => {
@@ -145,6 +147,33 @@ export function QrPaymentPanel({
               </strong>{" "}
               in the payment note.
             </p>
+            {qrPayment.upiId && (
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-2 rounded-xl border border-sky-100 bg-slate-50 px-3 py-2 text-xs">
+                <span className="text-[#475569]">
+                  Payee: <strong className="text-[#0C2D48]">{qrPayment.payeeName}</strong>
+                </span>
+                <span className="text-slate-300">|</span>
+                <span className="font-mono font-semibold text-[#0C2D48]">
+                  {qrPayment.upiId}
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(qrPayment.upiId || "");
+                      setCopiedUpi(true);
+                      setTimeout(() => setCopiedUpi(false), 2000);
+                    } catch {
+                      // Clipboard unavailable
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-white px-2 py-0.5 text-[11px] font-medium text-[#0C2D48] hover:bg-[#E0F2FE]"
+                >
+                  <Copy className="h-3 w-3" />
+                  {copiedUpi ? "Copied" : "Copy UPI"}
+                </button>
+              </div>
+            )}
           </>
         ) : (
           <div className="py-4">

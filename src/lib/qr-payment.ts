@@ -17,11 +17,11 @@ const ALLOWED_IMAGE_TYPES: Record<string, string> = {
 };
 
 const DEFAULT_QR_CONFIG: QrPaymentConfig = {
-  qr5kUrl: null,
-  qr10kUrl: null,
-  upiId: null,
-  payeeName: EVENT_DETAILS.brandName,
-  sameQrForBoth: false,
+  qr5kUrl: "/images/upi-payment-qr.jpg",
+  qr10kUrl: "/images/upi-payment-qr.jpg",
+  upiId: "917619562842@sbi",
+  payeeName: "Swasthyas",
+  sameQrForBoth: true,
   updatedAt: null,
 };
 
