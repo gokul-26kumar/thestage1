@@ -5,14 +5,14 @@ async function main() {
   const serviceKey =
     process.env.SUPABASE_SECRET_KEY?.trim() ||
     process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  const adminEmail = (process.env.ADMIN_EMAIL || "gokulkumarsk1@gmail.com").trim().toLowerCase();
+  const adminEmail = (process.env.ADMIN_EMAIL || "support@thestage1.com").trim().toLowerCase();
   const adminPassword = process.env.ADMIN_INITIAL_PASSWORD?.trim();
 
   if (!url || !serviceKey) {
     throw new Error("Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY/SUPABASE_SERVICE_ROLE_KEY first.");
   }
-  if (!adminPassword || adminPassword.length < 12) {
-    throw new Error("Set ADMIN_INITIAL_PASSWORD (at least 12 characters) before seeding.");
+  if (!adminPassword || adminPassword.length < 8) {
+    throw new Error("Set ADMIN_INITIAL_PASSWORD (at least 8 characters) before seeding.");
   }
 
   const supabase = createClient(url, serviceKey, {
