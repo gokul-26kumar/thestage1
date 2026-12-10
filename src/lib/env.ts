@@ -1,5 +1,5 @@
 export type StorageMode = "supabase" | "memory";
-export type PhonePeMode = "bulk" | "api" | "mock";
+export type PhonePeMode = "qr" | "bulk" | "api" | "mock";
 export type WebhookAuthMode = "hmac" | "basic" | "x_verify";
 
 export function getAppUrl(): string {
@@ -32,10 +32,10 @@ export function getStorageMode(): StorageMode {
 
 export function getPhonePeMode(): PhonePeMode {
   const mode = process.env.PHONEPE_MODE?.toLowerCase();
-  if (mode === "api" || mode === "bulk" || mode === "mock") {
+  if (mode === "qr" || mode === "api" || mode === "bulk" || mode === "mock") {
     return mode;
   }
-  return process.env.NODE_ENV === "production" ? "bulk" : "mock";
+  return process.env.NODE_ENV === "production" ? "qr" : "qr";
 }
 
 export function getWebhookAuthMode(): WebhookAuthMode {

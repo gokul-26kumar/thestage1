@@ -3,6 +3,7 @@ import {
   DATA_RETENTION_UNTIL_ISO,
   MAX_PARTICIPANTS,
   PACKAGES,
+  type PackageType,
   type PaymentSource,
   type PaymentStatus,
 } from "@/lib/constants";
@@ -60,6 +61,20 @@ export class ValidationRuleError extends Error {
   }
 }
 
+export class DuplicateUtrError extends Error {
+  constructor() {
+    super("This UTR / transaction reference is already linked to another registration.");
+    this.name = "DuplicateUtrError";
+  }
+}
+
+export class RegistrationNotFoundError extends Error {
+  constructor() {
+    super("No matching registration found for the provided details.");
+    this.name = "RegistrationNotFoundError";
+  }
+}
+
 export interface CreatedRegistration {
   participant: ParticipantRecord;
   paymentAttempt: PaymentAttemptRecord;
@@ -97,6 +112,16 @@ export function buildPublicStatusDto(
       participant.payment_status
     );
 
+  const rawMeta = latestAttempt?.raw_metadata ?? {};
+  const submittedUtr =
+    typeof rawMeta.submittedUtr === "string" && rawMeta.submittedUtr.trim()
+      ? rawMeta.submittedUtr.trim()
+      : null;
+  const submittedAmountPaise =
+    typeof rawMeta.submittedAmountPaise === "number"
+      ? rawMeta.submittedAmountPaise
+      : null;
+
   return {
     registrationId: participant.registration_id,
     displayName: maskName(participant.full_name),
@@ -110,6 +135,9 @@ export function buildPublicStatusDto(
       participant.payment_status === "paid"
         ? maskTxnId(latestAttempt?.transaction_id ?? null)
         : null,
+    submittedUtr,
+    submittedAmountInr:
+      submittedAmountPaise !== null ? Math.round(submittedAmountPaise / 100) : null,
     registeredAt: participant.created_at,
     updatedAt: latestAttempt?.updated_at ?? participant.updated_at,
     statusUrl,
@@ -121,7 +149,13 @@ export async function createRegistrationRecord(
 ): Promise<CreatedRegistration> {
   const phonePeMode = getPhonePeMode();
   const source: PaymentSource =
-    phonePeMode === "api" ? "api" : phonePeMode === "mock" ? "mock" : "bulk_csv";
+    phonePeMode === "api"
+      ? "api"
+      : phonePeMode === "mock"
+      ? "mock"
+      : phonePeMode === "qr"
+      ? "manual"
+      : "bulk_csv";
   const registrationId = generateRegistrationId();
   const merchantReferenceId = generateMerchantReferenceId(registrationId, 1);
   const amount = getPackageAmountPaise(input.packageId);
@@ -367,6 +401,139 @@ export async function lookupPublicStatus(params: {
     typedParticipant,
     (attempt as PaymentAttemptRecord | null) ?? null
   );
+}
+
+export async function submitQrPaymentUtr(params: {
+  registrationId: string;
+  mobile?: string;
+  validToken: boolean;
+  packageId: PackageType;
+  paidAmountInr: number;
+  utr: string;
+}): Promise<SanitizedPublicStatus> {
+  await ensureRetentionPurged();
+  const normalizedRegId = params.registrationId.trim().toUpperCase();
+  const cleanUtr = params.utr.trim().toUpperCase().replace(/\s+/g, "");
+  const expectedPkg = PACKAGES[params.packageId];
+
+  if (params.paidAmountInr !== expectedPkg.amountInr) {
+    throw new ValidationRuleError(
+      `Selected fee ₹${params.paidAmountInr} does not match ${expectedPkg.label} (₹${expectedPkg.amountInr}).`
+    );
+  }
+
+  let participant: ParticipantRecord | null = null;
+  let attempt: PaymentAttemptRecord | null = null;
+
+  if (getStorageMode() === "memory") {
+    const store = getMemoryStore();
+    participant =
+      store.participants.find(
+        (p) => p.registration_id.toUpperCase() === normalizedRegId
+      ) ?? null;
+
+    if (!participant || (!params.validToken && participant.mobile !== params.mobile)) {
+      throw new RegistrationNotFoundError();
+    }
+
+    const attempts = store.paymentAttempts
+      .filter((a) => a.participant_id === participant!.participant_id)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+    attempt = attempts[0] ?? null;
+
+    if (!attempt) {
+      throw new RegistrationNotFoundError();
+    }
+
+    const duplicate = store.paymentAttempts.find((a) => {
+      if (a.participant_id === participant!.participant_id) return false;
+      const prevTxn = a.transaction_id?.trim().toUpperCase();
+      const prevUtr =
+        typeof a.raw_metadata?.submittedUtr === "string"
+          ? a.raw_metadata.submittedUtr.trim().toUpperCase()
+          : null;
+      return prevTxn === cleanUtr || prevUtr === cleanUtr;
+    });
+
+    if (duplicate) {
+      throw new DuplicateUtrError();
+    }
+  } else {
+    const supabase = createSupabaseAdminClient();
+    const { data: pRow, error: pErr } = await supabase
+      .from("participants")
+      .select("*")
+      .eq("registration_id", normalizedRegId)
+      .maybeSingle();
+
+    if (pErr || !pRow) {
+      throw new RegistrationNotFoundError();
+    }
+    participant = pRow as ParticipantRecord;
+
+    if (!params.validToken && participant.mobile !== params.mobile) {
+      throw new RegistrationNotFoundError();
+    }
+
+    const { data: aRow } = await supabase
+      .from("payment_attempts")
+      .select("*")
+      .eq("participant_id", participant.participant_id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    attempt = (aRow as PaymentAttemptRecord | null) ?? null;
+    if (!attempt) {
+      throw new RegistrationNotFoundError();
+    }
+
+    // Prevent another participant from claiming the same UTR / transaction ID
+    const { data: dupRows, error: dupErr } = await supabase
+      .from("payment_attempts")
+      .select("participant_id, merchant_reference_id")
+      .neq("participant_id", participant.participant_id)
+      .or(`transaction_id.eq.${cleanUtr},raw_metadata->>submittedUtr.eq.${cleanUtr}`)
+      .limit(1);
+
+    if (dupErr) {
+      throw new Error(`Unable to validate UTR uniqueness: ${dupErr.message}`);
+    }
+    if ((dupRows ?? []).length > 0) {
+      throw new DuplicateUtrError();
+    }
+  }
+
+  if (participant.package !== params.packageId || participant.amount !== expectedPkg.amountPaise) {
+    throw new ValidationRuleError(
+      `Registration ${participant.registration_id} belongs to ${PACKAGES[participant.package].label} (₹${PACKAGES[participant.package].amountInr}), not ${expectedPkg.label} (₹${expectedPkg.amountInr}).`
+    );
+  }
+
+  if (participant.payment_status === "paid") {
+    return buildPublicStatusDto(participant, attempt);
+  }
+
+  const transition = await applyVerifiedPaymentTransition({
+    merchantReferenceId: attempt.merchant_reference_id,
+    newStatus: "processing",
+    metadata: {
+      paymentMethod: "qr_upi",
+      submittedUtr: cleanUtr,
+      submittedAmountPaise: expectedPkg.amountPaise,
+      submittedPackageId: participant.package,
+      submittedAt: new Date().toISOString(),
+    },
+  });
+
+  const updatedAttempt = transition.attempt ?? attempt;
+  const updatedParticipant: ParticipantRecord = {
+    ...participant,
+    payment_status: updatedAttempt.payment_status,
+    updated_at: updatedAttempt.updated_at,
+  };
+
+  return buildPublicStatusDto(updatedParticipant, updatedAttempt);
 }
 
 export async function recordWebhookEventIdempotent(input: {

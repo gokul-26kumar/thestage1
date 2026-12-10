@@ -79,9 +79,31 @@ export interface SanitizedPublicStatus {
   merchantReferenceId: string;
   paymentLink: string | null;
   transactionIdMasked: string | null;
+  submittedUtr: string | null;
+  submittedAmountInr: number | null;
   registeredAt: string;
   updatedAt: string;
   statusUrl: string;
+}
+
+export interface QrPaymentConfig {
+  qr5kUrl: string | null;
+  qr10kUrl: string | null;
+  upiId: string | null;
+  payeeName: string;
+  sameQrForBoth: boolean;
+  updatedAt: string | null;
+}
+
+export interface QrPackagePaymentInfo {
+  packageId: PackageType;
+  packageLabel: string;
+  amountInr: number;
+  amountPaise: number;
+  qrImageUrl: string | null;
+  upiPayUri: string | null;
+  upiId: string | null;
+  payeeName: string;
 }
 
 export interface DashboardKpis {

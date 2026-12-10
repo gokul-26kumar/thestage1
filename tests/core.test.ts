@@ -17,9 +17,15 @@ import { mapPhonePeOrderState } from "../src/lib/phonepe/client";
 import { DATA_RETENTION_UNTIL_ISO } from "../src/lib/constants";
 import {
   createRegistrationRecord,
+  DuplicateUtrError,
   getRemainingCapacitySummary,
   purgeExpiredParticipants,
+  submitQrPaymentUtr,
 } from "../src/lib/data/repository";
+import {
+  qrUtrSubmissionSchema,
+  resolveQrPaymentForPackage,
+} from "../src/lib/qr-payment";
 import {
   getPackageAmountPaise,
   registrationSchema,
@@ -211,4 +217,115 @@ test("participant retention keeps records before Feb 20, 2027 and auto-deletes a
 
   const capAfter = await getRemainingCapacitySummary();
   assert.equal(capAfter.totalRegistrations, 0);
+});
+
+test("dual-package QR payment accepts 5K (₹799) and 10K (₹999), validates amount, and blocks duplicate UTR", async () => {
+  const separateConfig = {
+    qr5kUrl: "https://cdn.example.com/qr-5k.png",
+    qr10kUrl: "https://cdn.example.com/qr-10k.png",
+    upiId: "thestage1@ybl",
+    payeeName: "THE STAGE 1",
+    sameQrForBoth: false,
+    updatedAt: null,
+  };
+
+  const fiveKInfo = resolveQrPaymentForPackage(separateConfig, "5k", "TS1-AAA111");
+  assert.equal(fiveKInfo.amountInr, 799);
+  assert.equal(fiveKInfo.qrImageUrl, "https://cdn.example.com/qr-5k.png");
+  assert.ok(fiveKInfo.upiPayUri?.includes("am=799"));
+
+  const tenKInfo = resolveQrPaymentForPackage(separateConfig, "10k", "TS1-BBB222");
+  assert.equal(tenKInfo.amountInr, 999);
+  assert.equal(tenKInfo.qrImageUrl, "https://cdn.example.com/qr-10k.png");
+  assert.ok(tenKInfo.upiPayUri?.includes("am=999"));
+
+  const sharedConfig = {
+    qr5kUrl: "https://cdn.example.com/shared-qr.png",
+    qr10kUrl: null,
+    upiId: null,
+    payeeName: "THE STAGE 1",
+    sameQrForBoth: true,
+    updatedAt: null,
+  };
+  assert.equal(
+    resolveQrPaymentForPackage(sharedConfig, "10k", "TS1-BBB222").qrImageUrl,
+    "https://cdn.example.com/shared-qr.png"
+  );
+
+  // Mismatched fee amount must fail validation
+  const badAmount = qrUtrSubmissionSchema.safeParse({
+    registrationId: "TS1-AAA111",
+    mobile: "9876543210",
+    packageId: "10k",
+    paidAmountInr: 799,
+    utr: "434512345678",
+  });
+  assert.equal(badAmount.success, false);
+
+  const r5 = await createRegistrationRecord({
+    fullName: "Runner FiveK",
+    age: 24,
+    gender: "Male",
+    mobile: "9876500001",
+    whatsapp: "9876500001",
+    email: "fivek@example.com",
+    city: "Bengaluru",
+    emergencyContact: "9876500002",
+    tshirtSize: "M",
+    packageId: "5k",
+    privacyConsent: true,
+    turnstileToken: "",
+  });
+
+  const r10 = await createRegistrationRecord({
+    fullName: "Runner TenK",
+    age: 28,
+    gender: "Female",
+    mobile: "9876500003",
+    whatsapp: "9876500003",
+    email: "tenk@example.com",
+    city: "Bengaluru",
+    emergencyContact: "9876500004",
+    tshirtSize: "L",
+    packageId: "10k",
+    privacyConsent: true,
+    turnstileToken: "",
+  });
+
+  const sub5 = await submitQrPaymentUtr({
+    registrationId: r5.participant.registration_id,
+    mobile: "9876500001",
+    validToken: false,
+    packageId: "5k",
+    paidAmountInr: 799,
+    utr: "UTR5K12345678",
+  });
+  assert.equal(sub5.paymentStatus, "processing");
+  assert.equal(sub5.submittedUtr, "UTR5K12345678");
+  assert.equal(sub5.submittedAmountInr, 799);
+
+  await assert.rejects(
+    () =>
+      submitQrPaymentUtr({
+        registrationId: r10.participant.registration_id,
+        mobile: "9876500003",
+        validToken: false,
+        packageId: "10k",
+        paidAmountInr: 999,
+        utr: "UTR5K12345678",
+      }),
+    DuplicateUtrError
+  );
+
+  const sub10 = await submitQrPaymentUtr({
+    registrationId: r10.participant.registration_id,
+    mobile: "9876500003",
+    validToken: false,
+    packageId: "10k",
+    paidAmountInr: 999,
+    utr: "UTR10K87654321",
+  });
+  assert.equal(sub10.paymentStatus, "processing");
+  assert.equal(sub10.submittedUtr, "UTR10K87654321");
+  assert.equal(sub10.submittedAmountInr, 999);
 });

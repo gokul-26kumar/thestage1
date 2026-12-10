@@ -7,6 +7,7 @@ import {
   getRemainingCapacitySummary,
 } from "@/lib/data/repository";
 import { createPhonePePaymentLink } from "@/lib/phonepe/client";
+import { getQrPaymentConfig, resolveQrPaymentForPackage } from "@/lib/qr-payment";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { registrationSchema } from "@/lib/validation/registration";
@@ -102,12 +103,22 @@ export async function POST(request: Request) {
     }
 
     const dto = buildPublicStatusDto(finalParticipant, finalAttempt);
+    const qrConfig =
+      linkResult.mode === "qr" ? await getQrPaymentConfig() : null;
+    const qrPayment = qrConfig
+      ? resolveQrPaymentForPackage(
+          qrConfig,
+          finalParticipant.package,
+          finalParticipant.registration_id
+        )
+      : null;
 
     return NextResponse.json(
       {
         mode: linkResult.mode,
         redirectUrl: dto.paymentLink,
         registration: dto,
+        qrPayment,
       },
       { status: 201 }
     );

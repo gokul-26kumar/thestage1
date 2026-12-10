@@ -19,7 +19,7 @@ export interface CreatePaymentLinkRequest {
 }
 
 export interface CreatePaymentLinkResult {
-  mode: "api" | "bulk" | "mock";
+  mode: "api" | "bulk" | "qr" | "mock";
   paymentStatus: PaymentStatus;
   paymentLink: string | null;
   providerOrderId: string | null;
@@ -86,6 +86,20 @@ export async function createPhonePePaymentLink(
   input: CreatePaymentLinkRequest
 ): Promise<CreatePaymentLinkResult> {
   const mode = getPhonePeMode();
+
+  if (mode === "qr") {
+    return {
+      mode: "qr",
+      paymentStatus: "pending",
+      paymentLink: null,
+      providerOrderId: null,
+      metadata: {
+        paymentMethod: "qr_upi",
+        expectedAmountPaise: input.amountPaise,
+        note: "Awaiting UPI QR payment and runner UTR reference submission",
+      },
+    };
+  }
 
   if (mode === "bulk") {
     return {

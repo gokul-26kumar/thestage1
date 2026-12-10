@@ -28,20 +28,22 @@ import {
   TSHIRT_SIZES,
   type PackageType,
 } from "@/lib/constants";
-import type { SanitizedPublicStatus } from "@/lib/types";
+import type { QrPackagePaymentInfo, SanitizedPublicStatus } from "@/lib/types";
 import {
   registrationSchema,
   type RegistrationInput,
   type ValidatedRegistration,
 } from "@/lib/validation/registration";
+import { QrPaymentPanel } from "./qr-payment-panel";
 import { StatusBadge } from "./status-badge";
 import { TurnstileWidget } from "./turnstile-widget";
 
 type WizardStep = 1 | 2 | 3;
 
 interface CreatedRegistrationState {
-  mode: "api" | "bulk" | "mock";
+  mode: "api" | "bulk" | "qr" | "mock";
   registration: SanitizedPublicStatus;
+  qrPayment: QrPackagePaymentInfo | null;
   runnerSnapshot: {
     fullName: string;
     email: string;
@@ -56,8 +58,8 @@ interface CreatedRegistrationState {
 
 const STEPS = [
   { id: 1 as const, label: "1. Runner Details", sub: "Profile & distance" },
-  { id: 2 as const, label: "2. Payment & Confirmation", sub: "Review & mock checkout" },
-  { id: 3 as const, label: "3. Race Pass", sub: "Bib & pass issued" },
+  { id: 2 as const, label: "2. Payment & Confirmation", sub: "QR / UPI payment & UTR" },
+  { id: 3 as const, label: "3. Race Pass", sub: "Pass & verification status" },
 ];
 
 export function RegistrationForm({
@@ -138,8 +140,9 @@ export function RegistrationForm({
 
       const payload = (await response.json()) as {
         error?: string;
-        mode?: "api" | "bulk" | "mock";
+        mode?: "api" | "bulk" | "qr" | "mock";
         registration?: SanitizedPublicStatus;
+        qrPayment?: QrPackagePaymentInfo | null;
       };
 
       if (!response.ok || !payload.registration) {
@@ -148,8 +151,9 @@ export function RegistrationForm({
       }
 
       setCreatedState({
-        mode: payload.mode ?? "mock",
+        mode: payload.mode ?? "qr",
         registration: payload.registration,
+        qrPayment: payload.qrPayment ?? null,
         runnerSnapshot: {
           fullName: data.fullName,
           email: data.email,
@@ -733,8 +737,10 @@ export function RegistrationForm({
               <div className="mt-3 flex items-start gap-2 rounded-xl border border-sky-100 bg-[#E0F2FE]/45 px-3 py-2.5 text-[11px] leading-relaxed text-[#475569]">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#10B981]" />
                 <span>
-                  Mock/placeholder checkout enabled — live PhonePe payment gateway will be
-                  connected here later.
+                  Supports instant UPI QR payments for both{" "}
+                  <strong className="text-[#0C2D48]">5 KM (₹799)</strong> and{" "}
+                  <strong className="text-[#0C2D48]">10 KM (₹999)</strong> — submit your UTR
+                  reference right after paying.
                 </span>
               </div>
             </div>
@@ -786,22 +792,67 @@ export function RegistrationForm({
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => setShowPaymentModal(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#FF5722] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#e64a19]"
-            >
-              <CreditCard className="h-4 w-4" />
-              Open Mock Payment Confirmation
-            </button>
-            <Link
-              href={createdState.registration.statusUrl.replace(/^https?:\/\/[^/]+/, "")}
-              className="text-xs font-bold text-[#0C2D48] hover:underline"
-            >
-              View Payment Status Page →
-            </Link>
-          </div>
+          {createdState.mode === "qr" && createdState.registration.paymentStatus !== "paid" ? (
+            <div className="mt-6 space-y-5">
+              <QrPaymentPanel
+                registration={createdState.registration}
+                qrPayment={createdState.qrPayment}
+                mobile={createdState.runnerSnapshot.mobile}
+                onSubmitted={(updated) => {
+                  setCreatedState({
+                    ...createdState,
+                    registration: updated,
+                  });
+                  setShowPaymentModal(false);
+                  setStep(3);
+                }}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-sky-100 pt-4">
+                <Link
+                  href={createdState.registration.statusUrl.replace(/^https?:\/\/[^/]+/, "")}
+                  className="text-xs font-bold text-[#0C2D48] hover:underline"
+                >
+                  View Payment Status Page →
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="text-xs font-semibold text-[#475569] hover:text-[#0C2D48]"
+                >
+                  Register Another Runner
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+              {createdState.mode === "api" && createdState.registration.paymentLink ? (
+                <a
+                  href={createdState.registration.paymentLink}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#FF5722] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#e64a19]"
+                >
+                  <CreditCard className="h-4 w-4" />
+                  Proceed to PhonePe Checkout
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowPaymentModal(true)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#FF5722] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#e64a19]"
+                >
+                  <CreditCard className="h-4 w-4" />
+                  {createdState.mode === "mock"
+                    ? "Open Mock Payment Confirmation"
+                    : "Open Payment Details"}
+                </button>
+              )}
+              <Link
+                href={createdState.registration.statusUrl.replace(/^https?:\/\/[^/]+/, "")}
+                className="text-xs font-bold text-[#0C2D48] hover:underline"
+              >
+                View Payment Status Page →
+              </Link>
+            </div>
+          )}
         </section>
       )}
 
@@ -819,14 +870,22 @@ export function RegistrationForm({
                   <h2 className="text-xl font-extrabold">Official Runner Race Pass</h2>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#10B981] px-3 py-1 text-xs font-bold text-white">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Confirmed
-              </span>
+              <StatusBadge status={createdState.registration.paymentStatus} />
             </div>
           </div>
 
           <div className="p-6 sm:p-8">
+            {createdState.registration.paymentStatus === "processing" && (
+              <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+                <strong>UTR Reference Submitted:</strong>{" "}
+                <span className="font-mono font-bold">
+                  {createdState.registration.submittedUtr || "Recorded"}
+                </span>
+                . Your pass will show <strong>Paid</strong> as soon as our team verifies the ₹
+                {PACKAGES[createdState.registration.packageId].amountInr} payment receipt.
+              </div>
+            )}
+
             <div className="grid gap-4 rounded-xl border border-sky-200 bg-[#E0F2FE]/55 p-5 sm:grid-cols-2">
               <div>
                 <p className="text-xs font-medium text-[#475569]">Runner Pass / Reg ID</p>
@@ -891,20 +950,24 @@ export function RegistrationForm({
         </section>
       )}
 
-      {/* CONFIRMATION & MOCK PAYMENT MODAL */}
+      {/* PAYMENT MODAL */}
       {showPaymentModal && createdState && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-labelledby="mock-checkout-title"
+          aria-labelledby="checkout-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#0C2D48]/65 p-4 backdrop-blur-xs"
         >
-          <div className="w-full max-w-md overflow-hidden rounded-2xl border border-sky-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between bg-[#0C2D48] px-6 py-4 text-white">
+          <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-sky-200 bg-white shadow-2xl">
+            <div className="sticky top-0 z-10 flex items-center justify-between bg-[#0C2D48] px-6 py-4 text-white">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-[#38BDF8]" />
-                <h2 id="mock-checkout-title" className="text-base font-bold">
-                  Mock PhonePe Checkout
+                <h2 id="checkout-modal-title" className="text-base font-bold">
+                  {createdState.mode === "qr"
+                    ? `Complete Payment • ₹${PACKAGES[createdState.registration.packageId].amountInr}`
+                    : createdState.mode === "mock"
+                    ? "Mock PhonePe Checkout"
+                    : "Registration Reserved"}
                 </h2>
               </div>
               <button
@@ -918,70 +981,99 @@ export function RegistrationForm({
             </div>
 
             <div className="space-y-4 p-6">
-              <div className="rounded-xl border border-[#38BDF8]/40 bg-[#E0F2FE] p-4 text-xs text-[#0C2D48]">
-                <p className="font-bold">Runner Slot Reserved!</p>
-                <p className="mt-1 text-[#475569]">
-                  Your Registration ID{" "}
-                  <strong className="font-mono text-[#0C2D48]">
-                    {createdState.registration.registrationId}
-                  </strong>{" "}
-                  has been created. PhonePe Gateway will be connected here later; click below
-                  to test completing your mock payment and issuing your Race Pass.
-                </p>
-              </div>
+              {createdState.mode === "qr" ? (
+                <>
+                  <QrPaymentPanel
+                    registration={createdState.registration}
+                    qrPayment={createdState.qrPayment}
+                    mobile={createdState.runnerSnapshot.mobile}
+                    onSubmitted={(updated) => {
+                      setCreatedState({
+                        ...createdState,
+                        registration: updated,
+                      });
+                      setShowPaymentModal(false);
+                      setStep(3);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPaymentModal(false)}
+                    className="w-full rounded-xl border border-sky-200 px-4 py-2.5 text-xs font-semibold text-[#475569] hover:bg-[#E0F2FE]/50"
+                  >
+                    Keep Pending & Close
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="rounded-xl border border-[#38BDF8]/40 bg-[#E0F2FE] p-4 text-xs text-[#0C2D48]">
+                    <p className="font-bold">Runner Slot Reserved!</p>
+                    <p className="mt-1 text-[#475569]">
+                      Your Registration ID{" "}
+                      <strong className="font-mono text-[#0C2D48]">
+                        {createdState.registration.registrationId}
+                      </strong>{" "}
+                      has been created.
+                    </p>
+                  </div>
 
-              <div className="space-y-2 rounded-xl border border-sky-100 bg-slate-50 p-4 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-[#475569]">Runner</span>
-                  <span className="font-semibold text-[#0C2D48]">
-                    {createdState.runnerSnapshot.fullName}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#475569]">Category</span>
-                  <span className="font-semibold text-[#0C2D48]">
-                    {createdState.registration.packageLabel}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#475569]">Merchant Ref</span>
-                  <span className="font-mono text-[#0C2D48]">
-                    {createdState.registration.merchantReferenceId}
-                  </span>
-                </div>
-                <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-extrabold text-[#0C2D48]">
-                  <span>Amount</span>
-                  <span>{formatInrFromPaise(createdState.registration.amountPaise)}</span>
-                </div>
-              </div>
+                  <div className="space-y-2 rounded-xl border border-sky-100 bg-slate-50 p-4 text-xs">
+                    <div className="flex justify-between">
+                      <span className="text-[#475569]">Runner</span>
+                      <span className="font-semibold text-[#0C2D48]">
+                        {createdState.runnerSnapshot.fullName}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[#475569]">Category</span>
+                      <span className="font-semibold text-[#0C2D48]">
+                        {createdState.registration.packageLabel}
+                      </span>
+                    </div>
+                    <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-extrabold text-[#0C2D48]">
+                      <span>Amount</span>
+                      <span>{formatInrFromPaise(createdState.registration.amountPaise)}</span>
+                    </div>
+                  </div>
 
-              <div className="space-y-2.5 pt-1">
-                <button
-                  type="button"
-                  disabled={simulatingPayment}
-                  onClick={handleMockCompletePayment}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF5722] px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#e64a19] disabled:opacity-60"
-                >
-                  {simulatingPayment ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Confirming Mock Payment...
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="h-4 w-4" />
-                      Simulate Payment Success & Get Race Pass
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowPaymentModal(false)}
-                  className="w-full rounded-xl border border-sky-200 px-4 py-2.5 text-xs font-semibold text-[#475569] hover:bg-[#E0F2FE]/50"
-                >
-                  Keep Pending & Close
-                </button>
-              </div>
+                  <div className="space-y-2.5 pt-1">
+                    {createdState.mode === "mock" ? (
+                      <button
+                        type="button"
+                        disabled={simulatingPayment}
+                        onClick={handleMockCompletePayment}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF5722] px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#e64a19] disabled:opacity-60"
+                      >
+                        {simulatingPayment ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Confirming Mock Payment...
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle2 className="h-4 w-4" />
+                            Simulate Payment Success & Get Race Pass
+                          </>
+                        )}
+                      </button>
+                    ) : createdState.registration.paymentLink ? (
+                      <a
+                        href={createdState.registration.paymentLink}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF5722] px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#e64a19]"
+                      >
+                        Proceed to Payment Link
+                      </a>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => setShowPaymentModal(false)}
+                      className="w-full rounded-xl border border-sky-200 px-4 py-2.5 text-xs font-semibold text-[#475569] hover:bg-[#E0F2FE]/50"
+                    >
+                      Keep Pending & Close
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>

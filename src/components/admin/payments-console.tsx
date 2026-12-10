@@ -5,8 +5,10 @@ import {
   CheckCircle2,
   Download,
   Loader2,
+  QrCode,
   RefreshCw,
   Search,
+  Trash2,
   Upload,
   Wrench,
   X,
@@ -17,7 +19,7 @@ import {
   PAYMENT_STATUSES,
   type PaymentStatus,
 } from "@/lib/constants";
-import type { PaymentAttemptWithParticipant } from "@/lib/types";
+import type { PaymentAttemptWithParticipant, QrPaymentConfig } from "@/lib/types";
 import { StatusBadge } from "@/components/status-badge";
 
 interface ReconcilePreviewItem {
@@ -54,6 +56,79 @@ export function PaymentsConsole() {
   const [manualLink, setManualLink] = useState("");
   const [manualReason, setManualReason] = useState("");
   const [savingManual, setSavingManual] = useState(false);
+
+  // Dual-package QR payment settings state
+  const [qrConfig, setQrConfig] = useState<QrPaymentConfig | null>(null);
+  const [qr5kFile, setQr5kFile] = useState<File | null>(null);
+  const [qr10kFile, setQr10kFile] = useState<File | null>(null);
+  const [qr5kPreview, setQr5kPreview] = useState<string | null>(null);
+  const [qr10kPreview, setQr10kPreview] = useState<string | null>(null);
+  const [clear5k, setClear5k] = useState(false);
+  const [clear10k, setClear10k] = useState(false);
+  const [sameQrForBoth, setSameQrForBoth] = useState(false);
+  const [upiId, setUpiId] = useState("");
+  const [payeeName, setPayeeName] = useState("THE STAGE 1");
+  const [savingQr, setSavingQr] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/admin/qr-settings")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { config?: QrPaymentConfig } | null) => {
+        if (!data?.config) return;
+        setQrConfig(data.config);
+        setSameQrForBoth(data.config.sameQrForBoth);
+        setUpiId(data.config.upiId || "");
+        setPayeeName(data.config.payeeName || "THE STAGE 1");
+      })
+      .catch(() => {
+        // Non-blocking initial load
+      });
+  }, []);
+
+  const handleSaveQrSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingQr(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const formData = new FormData();
+      if (qr5kFile) formData.append("qr5k", qr5kFile);
+      if (qr10kFile) formData.append("qr10k", qr10kFile);
+      formData.append("clear5k", String(clear5k));
+      formData.append("clear10k", String(clear10k));
+      formData.append("sameQrForBoth", String(sameQrForBoth));
+      formData.append("upiId", upiId.trim());
+      formData.append("payeeName", payeeName.trim() || "THE STAGE 1");
+
+      const res = await fetch("/api/admin/qr-settings", {
+        method: "POST",
+        body: formData,
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        config?: QrPaymentConfig;
+      };
+
+      if (!res.ok || !data.config) {
+        setError(data.error || "Failed to save QR payment settings.");
+        return;
+      }
+
+      setQrConfig(data.config);
+      setQr5kFile(null);
+      setQr10kFile(null);
+      setQr5kPreview(null);
+      setQr10kPreview(null);
+      setClear5k(false);
+      setClear10k(false);
+      setMessage("Saved QR payment configuration for 5 KM (₹799) and 10 KM (₹999).");
+    } catch {
+      setError("Network error saving QR payment settings.");
+    } finally {
+      setSavingQr(false);
+    }
+  };
 
   const fetchPaymentsData = useCallback(async () => {
     const qs = new URLSearchParams();
@@ -220,6 +295,204 @@ export function PaymentsConsole() {
           {error}
         </div>
       )}
+
+      {/* QR Code Payment Settings (5K ₹799 & 10K ₹999) */}
+      <form
+        onSubmit={handleSaveQrSettings}
+        className="rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2">
+            <QrCode className="h-5 w-5 text-indigo-600" />
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                UPI QR Code Payments (5 KM ₹799 & 10 KM ₹999)
+              </h2>
+              <p className="text-xs text-slate-600">
+                Upload QR code images for both race packages. Runners scan the QR matching
+                their fee (₹799 or ₹999) and submit their UTR number for verification.
+              </p>
+            </div>
+          </div>
+          {qrConfig?.updatedAt && (
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
+              Updated {new Date(qrConfig.updatedAt).toLocaleString("en-IN")}
+            </span>
+          )}
+        </div>
+
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          {/* 5K ₹799 QR Slot */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-900">
+                5 KM Run — ₹799 QR Code
+              </span>
+              {(qr5kPreview || (!clear5k && qrConfig?.qr5kUrl)) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQr5kFile(null);
+                    setQr5kPreview(null);
+                    setClear5k(true);
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:underline"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  Remove
+                </button>
+              )}
+            </div>
+            <div className="mt-3 flex items-center gap-4">
+              {qr5kPreview || (!clear5k && qrConfig?.qr5kUrl) ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={qr5kPreview || qrConfig?.qr5kUrl || ""}
+                  alt="5 KM ₹799 QR Code"
+                  className="h-24 w-24 rounded-xl border border-slate-200 bg-white object-contain p-1"
+                />
+              ) : (
+                <div className="flex h-24 w-24 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white text-[11px] text-slate-400">
+                  No 5K QR
+                </div>
+              )}
+              <div className="flex-1 space-y-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                  <Upload className="h-3.5 w-3.5" />
+                  Upload ₹799 QR
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null;
+                      setQr5kFile(f);
+                      setClear5k(false);
+                      setQr5kPreview(f ? URL.createObjectURL(f) : null);
+                    }}
+                  />
+                </label>
+                <p className="text-[11px] text-slate-500">
+                  Shown to participants selecting 5 KM Run (₹799).
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* 10K ₹999 QR Slot */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-900">
+                10 KM Run — ₹999 QR Code
+              </span>
+              {(qr10kPreview || (!clear10k && qrConfig?.qr10kUrl)) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQr10kFile(null);
+                    setQr10kPreview(null);
+                    setClear10k(true);
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:underline"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  Remove
+                </button>
+              )}
+            </div>
+            <div className="mt-3 flex items-center gap-4">
+              {qr10kPreview || (!clear10k && qrConfig?.qr10kUrl) ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={qr10kPreview || qrConfig?.qr10kUrl || ""}
+                  alt="10 KM ₹999 QR Code"
+                  className="h-24 w-24 rounded-xl border border-slate-200 bg-white object-contain p-1"
+                />
+              ) : (
+                <div className="flex h-24 w-24 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white text-[11px] text-slate-400">
+                  No 10K QR
+                </div>
+              )}
+              <div className="flex-1 space-y-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                  <Upload className="h-3.5 w-3.5" />
+                  Upload ₹999 QR
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null;
+                      setQr10kFile(f);
+                      setClear10k(false);
+                      setQr10kPreview(f ? URL.createObjectURL(f) : null);
+                    }}
+                  />
+                </label>
+                <p className="text-[11px] text-slate-500">
+                  Shown to participants selecting 10 KM Run (₹999).
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">
+              Optional UPI ID (enables mobile Pay in App button for ₹799 & ₹999)
+            </label>
+            <input
+              type="text"
+              value={upiId}
+              onChange={(e) => setUpiId(e.target.value)}
+              placeholder="e.g. thestage1@ybl"
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">
+              Payee Display Name
+            </label>
+            <input
+              type="text"
+              value={payeeName}
+              onChange={(e) => setPayeeName(e.target.value)}
+              placeholder="THE STAGE 1"
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+            />
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+            <input
+              type="checkbox"
+              checked={sameQrForBoth}
+              onChange={(e) => setSameQrForBoth(e.target.checked)}
+              className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+            />
+            <span>Use the same QR code image for both ₹799 and ₹999 payments</span>
+          </label>
+          <button
+            type="submit"
+            disabled={savingQr}
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+          >
+            {savingQr ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Saving QR Settings...
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Save QR Settings
+              </>
+            )}
+          </button>
+        </div>
+      </form>
 
       {/* Bulk PhonePe CSV Export + Reconciliation */}
       <div className="grid gap-5 lg:grid-cols-2">
@@ -412,6 +685,12 @@ export function PaymentsConsole() {
                     </td>
                     <td className="px-4 py-3 font-mono text-[11px] text-slate-700">
                       <p>Txn: {item.transaction_id || "—"}</p>
+                      {typeof item.raw_metadata?.submittedUtr === "string" &&
+                        item.raw_metadata.submittedUtr && (
+                          <p className="font-semibold text-indigo-700">
+                            Runner UTR: {item.raw_metadata.submittedUtr}
+                          </p>
+                        )}
                       <p className="text-slate-500">Order: {item.provider_order_id || "—"}</p>
                     </td>
                     <td className="px-4 py-3 text-slate-500">
@@ -419,6 +698,27 @@ export function PaymentsConsole() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-1.5">
+                        {typeof item.raw_metadata?.submittedUtr === "string" &&
+                          item.raw_metadata.submittedUtr &&
+                          item.payment_status !== "paid" && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const utrVal = String(item.raw_metadata.submittedUtr);
+                                setEditingAttempt(item);
+                                setManualStatus("paid");
+                                setManualTxnId(utrVal);
+                                setManualOrderId(item.provider_order_id || "");
+                                setManualLink(item.payment_link || "");
+                                setManualReason(
+                                  `Verified ${formatInrFromPaise(item.amount)} UPI QR payment credit (UTR ${utrVal})`
+                                );
+                              }}
+                              className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                            >
+                              Verify UTR
+                            </button>
+                          )}
                         <button
                           type="button"
                           onClick={() => handleVerifyStatusApi(item.merchant_reference_id)}
@@ -430,9 +730,13 @@ export function PaymentsConsole() {
                         <button
                           type="button"
                           onClick={() => {
+                            const utrVal =
+                              typeof item.raw_metadata?.submittedUtr === "string"
+                                ? item.raw_metadata.submittedUtr
+                                : "";
                             setEditingAttempt(item);
                             setManualStatus(item.payment_status);
-                            setManualTxnId(item.transaction_id || "");
+                            setManualTxnId(item.transaction_id || utrVal);
                             setManualOrderId(item.provider_order_id || "");
                             setManualLink(item.payment_link || "");
                             setManualReason("");

@@ -4,6 +4,7 @@ import {
 } from "@/lib/data/repository";
 import { getPhonePeMode } from "@/lib/env";
 import { verifyPhonePeTransactionStatus } from "@/lib/phonepe/client";
+import { getQrPaymentConfig, resolveQrPaymentForPackage } from "@/lib/qr-payment";
 import { verifyStatusToken } from "@/lib/security/status-token";
 import { PaymentStatusClient } from "@/components/payment-status-client";
 import { SiteFooter } from "@/components/site-footer";
@@ -59,6 +60,16 @@ export default async function PaymentStatusPage({
     }
   }
 
+  const phonePeMode = getPhonePeMode();
+  const initialQrPayment =
+    initialStatus && phonePeMode === "qr"
+      ? resolveQrPaymentForPackage(
+          await getQrPaymentConfig(),
+          initialStatus.packageId,
+          initialStatus.registrationId
+        )
+      : null;
+
   return (
     <div className="min-h-screen bg-[#FFFFFF] text-[#0C2D48]">
       <SiteNavbar />
@@ -76,9 +87,11 @@ export default async function PaymentStatusPage({
 
           <PaymentStatusClient
             initialStatus={initialStatus}
+            initialQrPayment={initialQrPayment}
             initialRef={ref}
             initialToken={token}
-            isMockMode={getPhonePeMode() === "mock" && process.env.NODE_ENV !== "production"}
+            isQrMode={phonePeMode === "qr"}
+            isMockMode={phonePeMode === "mock" && process.env.NODE_ENV !== "production"}
           />
         </div>
       </main>

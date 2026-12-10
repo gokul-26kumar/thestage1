@@ -12,22 +12,30 @@ import {
   Search,
 } from "lucide-react";
 import { formatInrFromPaise } from "@/lib/constants";
-import type { SanitizedPublicStatus } from "@/lib/types";
+import type { QrPackagePaymentInfo, SanitizedPublicStatus } from "@/lib/types";
+import { QrPaymentPanel } from "./qr-payment-panel";
 import { StatusBadge } from "./status-badge";
 
 export function PaymentStatusClient({
   initialStatus,
+  initialQrPayment = null,
   initialRef,
   initialToken,
+  isQrMode = false,
   isMockMode,
 }: {
   initialStatus: SanitizedPublicStatus | null;
+  initialQrPayment?: QrPackagePaymentInfo | null;
   initialRef: string;
   initialToken: string;
+  isQrMode?: boolean;
   isMockMode: boolean;
 }) {
   const [statusData, setStatusData] = useState<SanitizedPublicStatus | null>(
     initialStatus
+  );
+  const [qrPayment, setQrPayment] = useState<QrPackagePaymentInfo | null>(
+    initialQrPayment
   );
   const [registrationId, setRegistrationId] = useState(initialRef);
   const [mobile, setMobile] = useState("");
@@ -51,6 +59,7 @@ export function PaymentStatusClient({
       const json = (await res.json()) as {
         error?: string;
         registration?: SanitizedPublicStatus;
+        qrPayment?: QrPackagePaymentInfo | null;
       };
 
       if (!res.ok || !json.registration) {
@@ -58,6 +67,9 @@ export function PaymentStatusClient({
         return;
       }
       setStatusData(json.registration);
+      if (json.qrPayment !== undefined) {
+        setQrPayment(json.qrPayment);
+      }
     } catch {
       setError("Network error while checking status.");
     } finally {
@@ -250,6 +262,31 @@ export function PaymentStatusClient({
                 </p>
               </div>
             </div>
+          ) : isQrMode ? (
+            <div className="mt-5 space-y-4">
+              {statusData.paymentStatus === "processing" && statusData.submittedUtr && (
+                <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+                  <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                  <div>
+                    <p className="font-semibold">UTR Submitted — Verification Pending</p>
+                    <p className="mt-0.5 text-xs">
+                      Submitted Reference:{" "}
+                      <strong className="font-mono">{statusData.submittedUtr}</strong>. Once
+                      our coordinator verifies your credit in the UPI/bank app, this pass
+                      automatically turns <strong>Paid</strong>.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <QrPaymentPanel
+                registration={statusData}
+                qrPayment={qrPayment}
+                mobile={mobile || undefined}
+                token={initialToken || undefined}
+                onSubmitted={(updated) => setStatusData(updated)}
+              />
+            </div>
           ) : (
             <div className="mt-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
               <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
@@ -258,7 +295,7 @@ export function PaymentStatusClient({
                 <p className="mt-0.5 text-xs">
                   {statusData.paymentLink
                     ? "Your unique PhonePe payment link is ready below. Complete your payment to confirm your seat."
-                    : "Your unique PhonePe payment link is being issued. Once paid, this page updates automatically."}
+                    : "Your payment is awaiting verification. Once confirmed, this page updates automatically."}
                 </p>
                 {statusData.paymentLink && (
                   <a

@@ -3,7 +3,9 @@ import {
   applyVerifiedPaymentTransition,
   lookupPublicStatus,
 } from "@/lib/data/repository";
+import { getPhonePeMode } from "@/lib/env";
 import { verifyPhonePeTransactionStatus } from "@/lib/phonepe/client";
+import { getQrPaymentConfig, resolveQrPaymentForPackage } from "@/lib/qr-payment";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { verifyStatusToken } from "@/lib/security/status-token";
 import { statusLookupSchema } from "@/lib/validation/registration";
@@ -86,5 +88,14 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.json({ registration: statusDto });
+  const qrPayment =
+    getPhonePeMode() === "qr"
+      ? resolveQrPaymentForPackage(
+          await getQrPaymentConfig(),
+          statusDto.packageId,
+          statusDto.registrationId
+        )
+      : null;
+
+  return NextResponse.json({ registration: statusDto, qrPayment });
 }
