@@ -4,6 +4,7 @@ import {
   StandardCheckoutClient,
   StandardCheckoutPayRequest,
 } from "@phonepe-pg/pg-sdk-node";
+import { createCashfreeOrder, verifyCashfreeOrderStatus } from "@/lib/cashfree/client";
 import { getAppUrl, getPhonePeMode } from "@/lib/env";
 import type { PaymentStatus } from "@/lib/constants";
 import { generateStatusXVerify, generateXVerify } from "./crypto";
@@ -19,7 +20,7 @@ export interface CreatePaymentLinkRequest {
 }
 
 export interface CreatePaymentLinkResult {
-  mode: "api" | "bulk" | "qr" | "mock";
+  mode: "cashfree" | "api" | "bulk" | "qr" | "mock";
   paymentStatus: PaymentStatus;
   paymentLink: string | null;
   providerOrderId: string | null;
@@ -86,6 +87,23 @@ export async function createPhonePePaymentLink(
   input: CreatePaymentLinkRequest
 ): Promise<CreatePaymentLinkResult> {
   const mode = getPhonePeMode();
+
+  if (mode === "cashfree") {
+    const order = await createCashfreeOrder(input);
+    return {
+      mode: "cashfree",
+      paymentStatus: order.ok ? "link_generated" : "pending",
+      paymentLink: null,
+      providerOrderId: order.cfOrderId,
+      metadata: {
+        gateway: "cashfree",
+        cashfreeEnv: order.environment.toUpperCase(),
+        paymentSessionId: order.paymentSessionId,
+        orderStatus: order.orderStatus,
+        error: order.errorMessage,
+      },
+    };
+  }
 
   if (mode === "qr") {
     return {
@@ -299,6 +317,9 @@ export async function verifyPhonePeTransactionStatus(
   merchantReferenceId: string
 ): Promise<PhonePeStatusCheckResult | null> {
   const mode = getPhonePeMode();
+  if (mode === "cashfree") {
+    return verifyCashfreeOrderStatus(merchantReferenceId);
+  }
   if (mode !== "api") {
     return null;
   }

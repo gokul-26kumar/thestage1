@@ -1,6 +1,7 @@
 export type StorageMode = "supabase" | "memory";
-export type PhonePeMode = "qr" | "bulk" | "api" | "mock";
+export type PhonePeMode = "cashfree" | "qr" | "bulk" | "api" | "mock";
 export type WebhookAuthMode = "hmac" | "basic" | "x_verify";
+export type CashfreeEnv = "SANDBOX" | "PRODUCTION";
 
 export function getAppUrl(): string {
   return (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");
@@ -31,11 +32,48 @@ export function getStorageMode(): StorageMode {
 }
 
 export function getPhonePeMode(): PhonePeMode {
-  const mode = process.env.PHONEPE_MODE?.toLowerCase();
-  if (mode === "qr" || mode === "api" || mode === "bulk" || mode === "mock") {
+  const mode = (process.env.PAYMENT_MODE || process.env.PHONEPE_MODE)?.toLowerCase();
+  if (
+    mode === "cashfree" ||
+    mode === "qr" ||
+    mode === "api" ||
+    mode === "bulk" ||
+    mode === "mock"
+  ) {
     return mode;
   }
-  return process.env.NODE_ENV === "production" ? "qr" : "qr";
+  return "qr";
+}
+
+export function getCashfreeCredentials(): {
+  appId: string;
+  secretKey: string;
+  env: CashfreeEnv;
+  baseUrl: string;
+  apiVersion: string;
+} | null {
+  const appId = process.env.CASHFREE_APP_ID?.trim() || "";
+  const secretKey = process.env.CASHFREE_SECRET_KEY?.trim() || "";
+  if (!appId || !secretKey) return null;
+
+  const configuredEnv = process.env.CASHFREE_ENV?.trim().toUpperCase();
+  const env: CashfreeEnv =
+    configuredEnv === "PRODUCTION" || configuredEnv === "SANDBOX"
+      ? configuredEnv
+      : appId.toUpperCase().startsWith("TEST") || secretKey.startsWith("cfsk_ma_test_")
+      ? "SANDBOX"
+      : "PRODUCTION";
+
+  const baseUrl =
+    env === "PRODUCTION" ? "https://api.cashfree.com/pg" : "https://sandbox.cashfree.com/pg";
+
+  return {
+    appId,
+    secretKey,
+    env,
+    baseUrl,
+    apiVersion: "2023-08-01",
+  };
 }
 
 export function getWebhookAuthMode(): WebhookAuthMode {

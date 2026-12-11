@@ -119,6 +119,11 @@ export async function POST(request: Request) {
         redirectUrl: dto.paymentLink,
         registration: dto,
         qrPayment,
+        cashfree: dto.cashfreeSession ?? null,
+        gatewayError:
+          linkResult.mode === "cashfree" && !dto.cashfreeSession
+            ? ((linkResult.metadata.error as string | undefined) || "Cashfree checkout initialization failed.")
+            : null,
       },
       { status: 201 }
     );

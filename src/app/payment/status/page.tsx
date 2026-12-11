@@ -30,9 +30,9 @@ export default async function PaymentStatusPage({
 
     if (
       initialStatus &&
-      getPhonePeMode() === "api" &&
+      (getPhonePeMode() === "api" || getPhonePeMode() === "cashfree") &&
       initialStatus.merchantReferenceId &&
-      ["pending", "link_generated", "link_sent", "processing"].includes(
+      ["pending", "link_generated", "link_sent", "processing", "failed"].includes(
         initialStatus.paymentStatus
       )
     ) {
@@ -91,6 +91,7 @@ export default async function PaymentStatusPage({
             initialRef={ref}
             initialToken={token}
             isQrMode={phonePeMode === "qr"}
+            isCashfreeMode={phonePeMode === "cashfree"}
             isMockMode={phonePeMode === "mock" && process.env.NODE_ENV !== "production"}
           />
         </div>

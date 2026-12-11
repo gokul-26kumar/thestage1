@@ -27,6 +27,11 @@ import {
   resolveQrPaymentForPackage,
 } from "../src/lib/qr-payment";
 import {
+  mapCashfreeStates,
+  signCashfreeWebhookPayload,
+  verifyCashfreeWebhookSignature,
+} from "../src/lib/cashfree/client";
+import {
   getPackageAmountPaise,
   registrationSchema,
 } from "../src/lib/validation/registration";
@@ -328,4 +333,58 @@ test("dual-package QR payment accepts 5K (₹799) and 10K (₹999), validates am
   assert.equal(sub10.paymentStatus, "processing");
   assert.equal(sub10.submittedUtr, "UTR10K87654321");
   assert.equal(sub10.submittedAmountInr, 999);
+});
+
+test("Cashfree webhook HMAC signature verification and order state mapping work accurately", () => {
+  const secret = "cfsk_ma_test_secret_example";
+  const ts = "1733890000000";
+  const rawBody = JSON.stringify({
+    type: "PAYMENT_SUCCESS_WEBHOOK",
+    data: {
+      order: { order_id: "TS1PAY-TEST-1", order_amount: 799 },
+      payment: { cf_payment_id: "1453002795", payment_status: "SUCCESS" },
+    },
+  });
+
+  const validSig = signCashfreeWebhookPayload(ts, rawBody, secret);
+  assert.equal(
+    verifyCashfreeWebhookSignature({
+      rawBody,
+      signature: validSig,
+      timestamp: ts,
+      secretKey: secret,
+    }).verified,
+    true
+  );
+
+  assert.equal(
+    verifyCashfreeWebhookSignature({
+      rawBody: rawBody.replace("799", "1"),
+      signature: validSig,
+      timestamp: ts,
+      secretKey: secret,
+    }).verified,
+    false
+  );
+
+  assert.equal(
+    verifyCashfreeWebhookSignature({
+      rawBody,
+      signature: validSig,
+      timestamp: "1733890000999",
+      secretKey: secret,
+    }).verified,
+    false
+  );
+
+  assert.equal(
+    mapCashfreeStates("PAID", [{ cf_payment_id: "99", payment_status: "SUCCESS" }]).status,
+    "paid"
+  );
+  assert.equal(
+    mapCashfreeStates("ACTIVE", [{ cf_payment_id: "99", payment_status: "FAILED" }]).status,
+    "failed"
+  );
+  assert.equal(mapCashfreeStates("EXPIRED", []).status, "expired");
+  assert.equal(mapCashfreeStates("ACTIVE", []).status, "link_generated");
 });

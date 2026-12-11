@@ -4,6 +4,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteNavbar } from "@/components/site-navbar";
 import { EVENT_DETAILS, PACKAGES, type PackageType } from "@/lib/constants";
 import { getRemainingCapacitySummary } from "@/lib/data/repository";
+import { getPhonePeMode } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,7 @@ export default async function RegisterPage({
             remainingCapacity={capacity.remainingCapacity}
             maxCapacity={capacity.maxCapacity}
             initialCategory={initialCategory}
+            paymentMode={getPhonePeMode()}
           />
         </div>
       </main>

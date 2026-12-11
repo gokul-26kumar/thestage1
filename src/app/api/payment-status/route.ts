@@ -61,10 +61,10 @@ export async function GET(request: Request) {
     );
   }
 
-  // In live PhonePe API mode, verify latest status server-side for non-terminal states
+  // In live Cashfree or PhonePe API mode, verify latest status server-side for non-terminal states
   if (
     statusDto.merchantReferenceId &&
-    ["pending", "link_generated", "link_sent", "processing"].includes(
+    ["pending", "link_generated", "link_sent", "processing", "failed"].includes(
       statusDto.paymentStatus
     )
   ) {

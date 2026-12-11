@@ -6,11 +6,13 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
+  CreditCard,
   ExternalLink,
   Loader2,
   RefreshCw,
   Search,
 } from "lucide-react";
+import { launchCashfreeCheckout } from "@/lib/cashfree/browser";
 import { formatInrFromPaise } from "@/lib/constants";
 import type { QrPackagePaymentInfo, SanitizedPublicStatus } from "@/lib/types";
 import { QrPaymentPanel } from "./qr-payment-panel";
@@ -22,6 +24,7 @@ export function PaymentStatusClient({
   initialRef,
   initialToken,
   isQrMode = false,
+  isCashfreeMode = false,
   isMockMode,
 }: {
   initialStatus: SanitizedPublicStatus | null;
@@ -29,6 +32,7 @@ export function PaymentStatusClient({
   initialRef: string;
   initialToken: string;
   isQrMode?: boolean;
+  isCashfreeMode?: boolean;
   isMockMode: boolean;
 }) {
   const [statusData, setStatusData] = useState<SanitizedPublicStatus | null>(
@@ -41,6 +45,7 @@ export function PaymentStatusClient({
   const [mobile, setMobile] = useState("");
   const [loading, setLoading] = useState(false);
   const [simLoading, setSimLoading] = useState(false);
+  const [cfLoading, setCfLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fetchStatus = async (params: {
@@ -252,14 +257,61 @@ export function PaymentStatusClient({
             statusData.paymentStatus === "expired" ? (
             <div className="mt-5 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
               <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
-              <div>
+              <div className="flex-1">
                 <p className="font-semibold">
                   Payment {statusData.paymentStatus === "failed" ? "Failed" : "Expired"}
                 </p>
                 <p className="mt-0.5 text-xs">
                   Your spot is not marked Paid yet. Contact the event coordinator with your
-                  Registration ID ({statusData.registrationId}) to receive a fresh payment link.
+                  Registration ID ({statusData.registrationId}) or retry below if available.
                 </p>
+                {isCashfreeMode &&
+                  statusData.paymentStatus === "failed" &&
+                  statusData.cashfreeSession && (
+                    <button
+                      type="button"
+                      disabled={cfLoading}
+                      onClick={async () => {
+                        setCfLoading(true);
+                        setError(null);
+                        const res = await launchCashfreeCheckout(statusData.cashfreeSession!);
+                        if (!res.ok && res.error) setError(res.error);
+                        setCfLoading(false);
+                      }}
+                      className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#FF5722] px-4 py-2 text-xs font-bold text-white hover:bg-[#e64a19] disabled:opacity-60"
+                    >
+                      <CreditCard className="h-3.5 w-3.5" />
+                      {cfLoading ? "Opening Cashfree..." : "Retry Payment with Cashfree"}
+                    </button>
+                  )}
+              </div>
+            </div>
+          ) : isCashfreeMode && statusData.cashfreeSession ? (
+            <div className="mt-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+              <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+              <div className="flex-1">
+                <p className="font-semibold">Cashfree Checkout Ready</p>
+                <p className="mt-0.5 text-xs">
+                  Complete your {formatInrFromPaise(statusData.amountPaise)} payment via
+                  Cashfree (UPI, Cards, Netbanking) to confirm your Race Pass automatically.
+                </p>
+                <button
+                  type="button"
+                  disabled={cfLoading}
+                  onClick={async () => {
+                    setCfLoading(true);
+                    setError(null);
+                    const res = await launchCashfreeCheckout(statusData.cashfreeSession!);
+                    if (!res.ok && res.error) setError(res.error);
+                    setCfLoading(false);
+                  }}
+                  className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#FF5722] px-4 py-2 text-xs font-bold text-white hover:bg-[#e64a19] disabled:opacity-60"
+                >
+                  <CreditCard className="h-3.5 w-3.5" />
+                  {cfLoading
+                    ? "Opening Cashfree..."
+                    : `Pay ${formatInrFromPaise(statusData.amountPaise)} with Cashfree`}
+                </button>
               </div>
             </div>
           ) : isQrMode ? (

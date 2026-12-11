@@ -121,6 +121,21 @@ export function buildPublicStatusDto(
     typeof rawMeta.submittedAmountPaise === "number"
       ? rawMeta.submittedAmountPaise
       : null;
+  const cashfreeSession =
+    rawMeta.gateway === "cashfree" &&
+    typeof rawMeta.paymentSessionId === "string" &&
+    rawMeta.paymentSessionId.trim() &&
+    latestAttempt?.merchant_reference_id &&
+    participant.payment_status !== "paid" &&
+    participant.payment_status !== "refunded"
+      ? {
+          orderId: latestAttempt.merchant_reference_id,
+          paymentSessionId: rawMeta.paymentSessionId.trim(),
+          environment: (rawMeta.cashfreeEnv === "PRODUCTION"
+            ? "production"
+            : "sandbox") as "sandbox" | "production",
+        }
+      : null;
 
   return {
     registrationId: participant.registration_id,
@@ -138,6 +153,7 @@ export function buildPublicStatusDto(
     submittedUtr,
     submittedAmountInr:
       submittedAmountPaise !== null ? Math.round(submittedAmountPaise / 100) : null,
+    cashfreeSession,
     registeredAt: participant.created_at,
     updatedAt: latestAttempt?.updated_at ?? participant.updated_at,
     statusUrl,
@@ -149,7 +165,7 @@ export async function createRegistrationRecord(
 ): Promise<CreatedRegistration> {
   const phonePeMode = getPhonePeMode();
   const source: PaymentSource =
-    phonePeMode === "api"
+    phonePeMode === "api" || phonePeMode === "cashfree"
       ? "api"
       : phonePeMode === "mock"
       ? "mock"

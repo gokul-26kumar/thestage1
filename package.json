@@ -20,6 +20,7 @@
     "seed:admin": "npx tsx scripts/seed-admin.ts"
   },
   "dependencies": {
+    "@cashfreepayments/cashfree-js": "^1.0.7",
     "@hookform/resolvers": "^5.0.1",
     "@phonepe-pg/pg-sdk-node": "^2.0.6",
     "@supabase/ssr": "^0.6.1",

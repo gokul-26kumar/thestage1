@@ -65,7 +65,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "Live PhonePe Status API check is only available when PHONEPE_MODE=api with credentials configured.",
+          "Live payment Status API check is only available when Cashfree or PhonePe API credentials are configured.",
       },
       { status: 400 }
     );

@@ -28,7 +28,12 @@ import {
   TSHIRT_SIZES,
   type PackageType,
 } from "@/lib/constants";
-import type { QrPackagePaymentInfo, SanitizedPublicStatus } from "@/lib/types";
+import type {
+  CashfreeCheckoutSession,
+  QrPackagePaymentInfo,
+  SanitizedPublicStatus,
+} from "@/lib/types";
+import { launchCashfreeCheckout } from "@/lib/cashfree/browser";
 import {
   registrationSchema,
   type RegistrationInput,
@@ -39,11 +44,14 @@ import { StatusBadge } from "./status-badge";
 import { TurnstileWidget } from "./turnstile-widget";
 
 type WizardStep = 1 | 2 | 3;
+type GatewayMode = "cashfree" | "api" | "bulk" | "qr" | "mock";
 
 interface CreatedRegistrationState {
-  mode: "api" | "bulk" | "qr" | "mock";
+  mode: GatewayMode;
   registration: SanitizedPublicStatus;
   qrPayment: QrPackagePaymentInfo | null;
+  cashfree: CashfreeCheckoutSession | null;
+  gatewayError?: string | null;
   runnerSnapshot: {
     fullName: string;
     email: string;
@@ -56,20 +64,16 @@ interface CreatedRegistrationState {
   };
 }
 
-const STEPS = [
-  { id: 1 as const, label: "1. Runner Details", sub: "Profile & distance" },
-  { id: 2 as const, label: "2. Payment & Confirmation", sub: "QR / UPI payment & UTR" },
-  { id: 3 as const, label: "3. Race Pass", sub: "Pass & verification status" },
-];
-
 export function RegistrationForm({
   remainingCapacity,
   maxCapacity,
   initialCategory = "5k",
+  paymentMode = "qr",
 }: {
   remainingCapacity: number;
   maxCapacity: number;
   initialCategory?: PackageType;
+  paymentMode?: GatewayMode;
 }) {
   const [step, setStep] = useState<WizardStep>(1);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -79,6 +83,23 @@ export function RegistrationForm({
   const [createdState, setCreatedState] = useState<CreatedRegistrationState | null>(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [simulatingPayment, setSimulatingPayment] = useState(false);
+  const [launchingCashfree, setLaunchingCashfree] = useState(false);
+  const [cashfreeError, setCashfreeError] = useState<string | null>(null);
+
+  const steps = [
+    { id: 1 as const, label: "1. Runner Details", sub: "Profile & distance" },
+    {
+      id: 2 as const,
+      label: "2. Payment & Confirmation",
+      sub:
+        paymentMode === "cashfree"
+          ? "Cashfree secure checkout"
+          : paymentMode === "qr"
+          ? "QR / UPI payment & UTR"
+          : "Complete payment",
+    },
+    { id: 3 as const, label: "3. Race Pass", sub: "Pass & verification status" },
+  ];
 
   const {
     register,
@@ -129,8 +150,19 @@ export function RegistrationForm({
     }
   };
 
+  const handleOpenCashfree = async (session: CashfreeCheckoutSession) => {
+    setLaunchingCashfree(true);
+    setCashfreeError(null);
+    const result = await launchCashfreeCheckout(session);
+    if (!result.ok && result.error) {
+      setCashfreeError(result.error);
+    }
+    setLaunchingCashfree(false);
+  };
+
   const onSubmit = async (data: ValidatedRegistration) => {
     setServerError(null);
+    setCashfreeError(null);
     try {
       const response = await fetch("/api/registrations", {
         method: "POST",
@@ -140,9 +172,11 @@ export function RegistrationForm({
 
       const payload = (await response.json()) as {
         error?: string;
-        mode?: "api" | "bulk" | "qr" | "mock";
+        mode?: GatewayMode;
         registration?: SanitizedPublicStatus;
         qrPayment?: QrPackagePaymentInfo | null;
+        cashfree?: CashfreeCheckoutSession | null;
+        gatewayError?: string | null;
       };
 
       if (!response.ok || !payload.registration) {
@@ -150,10 +184,12 @@ export function RegistrationForm({
         return;
       }
 
-      setCreatedState({
-        mode: payload.mode ?? "qr",
+      const nextState: CreatedRegistrationState = {
+        mode: payload.mode ?? paymentMode,
         registration: payload.registration,
         qrPayment: payload.qrPayment ?? null,
+        cashfree: payload.cashfree ?? null,
+        gatewayError: payload.gatewayError ?? null,
         runnerSnapshot: {
           fullName: data.fullName,
           email: data.email,
@@ -164,9 +200,17 @@ export function RegistrationForm({
           tshirtSize: data.tshirtSize,
           emergencyContact: data.emergencyContact,
         },
-      });
+      };
+
+      setCreatedState(nextState);
       setStep(2);
       setShowPaymentModal(true);
+
+      if (nextState.mode === "cashfree" && nextState.cashfree) {
+        void handleOpenCashfree(nextState.cashfree);
+      } else if (nextState.gatewayError) {
+        setCashfreeError(nextState.gatewayError);
+      }
     } catch {
       setServerError("Network error while submitting registration. Please try again.");
     }
@@ -240,7 +284,7 @@ export function RegistrationForm({
         className="rounded-2xl border border-sky-200 bg-[#E0F2FE]/55 p-4 shadow-xs sm:px-6"
       >
         <ol className="grid gap-3 sm:grid-cols-3">
-          {STEPS.map((item, idx) => {
+          {steps.map((item, idx) => {
             const isCompleted = step > item.id;
             const isActive = step === item.id;
             return (
@@ -733,10 +777,21 @@ export function RegistrationForm({
               <div className="mt-3 flex items-start gap-2 rounded-xl border border-sky-100 bg-[#E0F2FE]/45 px-3 py-2.5 text-[11px] leading-relaxed text-[#475569]">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#10B981]" />
                 <span>
-                  Supports instant UPI QR payments for both{" "}
-                  <strong className="text-[#0C2D48]">5 KM (₹799)</strong> and{" "}
-                  <strong className="text-[#0C2D48]">10 KM (₹999)</strong> — submit your UTR
-                  reference right after paying.
+                  {paymentMode === "cashfree" ? (
+                    <>
+                      Secured by <strong className="text-[#0C2D48]">Cashfree Payment Gateway</strong>{" "}
+                      (UPI, Cards & Netbanking) for{" "}
+                      <strong className="text-[#0C2D48]">5 KM (₹799)</strong> and{" "}
+                      <strong className="text-[#0C2D48]">10 KM (₹999)</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Supports instant UPI QR payments for both{" "}
+                      <strong className="text-[#0C2D48]">5 KM (₹799)</strong> and{" "}
+                      <strong className="text-[#0C2D48]">10 KM (₹999)</strong> — submit your UTR
+                      reference right after paying.
+                    </>
+                  )}
                 </span>
               </div>
             </div>
@@ -820,33 +875,59 @@ export function RegistrationForm({
               </div>
             </div>
           ) : (
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-              {createdState.mode === "api" && createdState.registration.paymentLink ? (
-                <a
-                  href={createdState.registration.paymentLink}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#FF5722] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#e64a19]"
-                >
-                  <CreditCard className="h-4 w-4" />
-                  Proceed to PhonePe Checkout
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowPaymentModal(true)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#FF5722] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#e64a19]"
-                >
-                  <CreditCard className="h-4 w-4" />
-                  {createdState.mode === "mock"
-                    ? "Open Mock Payment Confirmation"
-                    : "Open Payment Details"}
-                </button>
+            <div className="mt-6 space-y-3">
+              {cashfreeError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+                  {cashfreeError}
+                </div>
               )}
-              <Link
-                href={createdState.registration.statusUrl.replace(/^https?:\/\/[^/]+/, "")}
-                className="text-xs font-bold text-[#0C2D48] hover:underline"
-              >
-                View Payment Status Page →
-              </Link>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                {createdState.mode === "cashfree" && createdState.cashfree ? (
+                  <button
+                    type="button"
+                    disabled={launchingCashfree}
+                    onClick={() => void handleOpenCashfree(createdState.cashfree!)}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#FF5722] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#e64a19] disabled:opacity-60"
+                  >
+                    {launchingCashfree ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Opening Cashfree Checkout...
+                      </>
+                    ) : (
+                      <>
+                        <CreditCard className="h-4 w-4" />
+                        Pay ₹{PACKAGES[createdState.registration.packageId].amountInr} with Cashfree
+                      </>
+                    )}
+                  </button>
+                ) : createdState.mode === "api" && createdState.registration.paymentLink ? (
+                  <a
+                    href={createdState.registration.paymentLink}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#FF5722] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#e64a19]"
+                  >
+                    <CreditCard className="h-4 w-4" />
+                    Proceed to PhonePe Checkout
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowPaymentModal(true)}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#FF5722] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#e64a19]"
+                  >
+                    <CreditCard className="h-4 w-4" />
+                    {createdState.mode === "mock"
+                      ? "Open Mock Payment Confirmation"
+                      : "Open Payment Details"}
+                  </button>
+                )}
+                <Link
+                  href={createdState.registration.statusUrl.replace(/^https?:\/\/[^/]+/, "")}
+                  className="text-xs font-bold text-[#0C2D48] hover:underline"
+                >
+                  View Payment Status Page →
+                </Link>
+              </div>
             </div>
           )}
         </section>
@@ -959,7 +1040,9 @@ export function RegistrationForm({
               <div className="flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-[#38BDF8]" />
                 <h2 id="checkout-modal-title" className="text-base font-bold">
-                  {createdState.mode === "qr"
+                  {createdState.mode === "cashfree"
+                    ? `Cashfree Secure Checkout • ₹${PACKAGES[createdState.registration.packageId].amountInr}`
+                    : createdState.mode === "qr"
                     ? `Complete Payment • ₹${PACKAGES[createdState.registration.packageId].amountInr}`
                     : createdState.mode === "mock"
                     ? "Mock PhonePe Checkout"
@@ -1033,7 +1116,31 @@ export function RegistrationForm({
                   </div>
 
                   <div className="space-y-2.5 pt-1">
-                    {createdState.mode === "mock" ? (
+                    {cashfreeError && (
+                      <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                        {cashfreeError}
+                      </div>
+                    )}
+                    {createdState.mode === "cashfree" && createdState.cashfree ? (
+                      <button
+                        type="button"
+                        disabled={launchingCashfree}
+                        onClick={() => void handleOpenCashfree(createdState.cashfree!)}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF5722] px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#e64a19] disabled:opacity-60"
+                      >
+                        {launchingCashfree ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Opening Cashfree Checkout...
+                          </>
+                        ) : (
+                          <>
+                            <CreditCard className="h-4 w-4" />
+                            Pay ₹{PACKAGES[createdState.registration.packageId].amountInr} with Cashfree
+                          </>
+                        )}
+                      </button>
+                    ) : createdState.mode === "mock" ? (
                       <button
                         type="button"
                         disabled={simulatingPayment}

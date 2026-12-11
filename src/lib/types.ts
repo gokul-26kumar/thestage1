@@ -69,6 +69,12 @@ export interface AdminAuditLogRecord {
   created_at: string;
 }
 
+export interface CashfreeCheckoutSession {
+  orderId: string;
+  paymentSessionId: string;
+  environment: "sandbox" | "production";
+}
+
 export interface SanitizedPublicStatus {
   registrationId: string;
   displayName: string;
@@ -81,6 +87,7 @@ export interface SanitizedPublicStatus {
   transactionIdMasked: string | null;
   submittedUtr: string | null;
   submittedAmountInr: number | null;
+  cashfreeSession?: CashfreeCheckoutSession | null;
   registeredAt: string;
   updatedAt: string;
   statusUrl: string;
