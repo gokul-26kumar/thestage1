@@ -8,6 +8,7 @@ import {
 import { getPhonePeMode } from "@/lib/env";
 import { verifyPhonePeTransactionStatus } from "@/lib/phonepe/client";
 import { verifyIncomingPhonePeWebhook } from "@/lib/phonepe/crypto";
+import { triggerRacePassForMerchantRef } from "@/lib/race-pass/service";
 
 interface ParsedPhonePeWebhook {
   eventType: string;
@@ -167,6 +168,10 @@ export async function POST(request: Request) {
       eventType: parsed.eventType,
     },
   });
+
+  if (finalStatus === "paid") {
+    await triggerRacePassForMerchantRef(parsed.merchantReferenceId);
+  }
 
   return NextResponse.json({ ok: true, status: finalStatus });
 }

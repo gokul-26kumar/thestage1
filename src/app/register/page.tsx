@@ -1,5 +1,5 @@
 import { CheckCircle2 } from "lucide-react";
-import { RegistrationForm } from "@/components/registration-form";
+import { RegisterPageTabs } from "@/components/register-page-tabs";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNavbar } from "@/components/site-navbar";
 import { EVENT_DETAILS, PACKAGES, type PackageType } from "@/lib/constants";
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function RegisterPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string }>;
+  searchParams: Promise<{ category?: string; view?: string }>;
 }) {
   const [capacity, params] = await Promise.all([
     getRemainingCapacitySummary(),
@@ -21,6 +21,7 @@ export default async function RegisterPage({
   const rawCategory = (params.category || "").toLowerCase();
   const initialCategory: PackageType =
     rawCategory in PACKAGES ? (rawCategory as PackageType) : "5k";
+  const defaultView = params.view === "status" ? "status" : "register";
 
   return (
     <div className="min-h-screen bg-[#FFFFFF] text-[#0C2D48]">
@@ -28,7 +29,7 @@ export default async function RegisterPage({
 
       <main className="bg-[#FFFFFF] px-4 py-8 sm:px-6 lg:py-10">
         <div className="mx-auto max-w-6xl">
-          <header className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#10B981] px-3 py-1 text-xs font-bold text-white shadow-xs">
                 <CheckCircle2 className="h-3.5 w-3.5" />
@@ -43,11 +44,12 @@ export default async function RegisterPage({
             </div>
           </header>
 
-          <RegistrationForm
+          <RegisterPageTabs
             remainingCapacity={capacity.remainingCapacity}
             maxCapacity={capacity.maxCapacity}
             initialCategory={initialCategory}
             paymentMode={getPhonePeMode()}
+            defaultView={defaultView}
           />
         </div>
       </main>

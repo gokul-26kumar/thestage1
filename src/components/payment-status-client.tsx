@@ -7,16 +7,30 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
+  Download,
   ExternalLink,
+  Eye,
+  FileText,
   Loader2,
   RefreshCw,
   Search,
+  Share2,
+  X,
 } from "lucide-react";
 import { launchCashfreeCheckout } from "@/lib/cashfree/browser";
-import { formatInrFromPaise } from "@/lib/constants";
+import { EVENT_DETAILS, formatInrFromPaise } from "@/lib/constants";
 import type { QrPackagePaymentInfo, SanitizedPublicStatus } from "@/lib/types";
 import { QrPaymentPanel } from "./qr-payment-panel";
 import { StatusBadge } from "./status-badge";
+
+function extractToken(statusUrl: string, fallbackToken: string): string {
+  if (fallbackToken) return fallbackToken;
+  try {
+    return new URL(statusUrl).searchParams.get("token") || "";
+  } catch {
+    return "";
+  }
+}
 
 export function PaymentStatusClient({
   initialStatus,
@@ -26,6 +40,7 @@ export function PaymentStatusClient({
   isQrMode = false,
   isCashfreeMode = false,
   isMockMode,
+  showBackToRegister = true,
 }: {
   initialStatus: SanitizedPublicStatus | null;
   initialQrPayment?: QrPackagePaymentInfo | null;
@@ -34,6 +49,7 @@ export function PaymentStatusClient({
   isQrMode?: boolean;
   isCashfreeMode?: boolean;
   isMockMode: boolean;
+  showBackToRegister?: boolean;
 }) {
   const [statusData, setStatusData] = useState<SanitizedPublicStatus | null>(
     initialStatus
@@ -46,7 +62,10 @@ export function PaymentStatusClient({
   const [loading, setLoading] = useState(false);
   const [simLoading, setSimLoading] = useState(false);
   const [cfLoading, setCfLoading] = useState(false);
+  const [notFoundError, setNotFoundError] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showPassLightbox, setShowPassLightbox] = useState(false);
+  const [sharingPass, setSharingPass] = useState(false);
 
   const fetchStatus = async (params: {
     ref: string;
@@ -55,6 +74,7 @@ export function PaymentStatusClient({
   }) => {
     setLoading(true);
     setError(null);
+    setNotFoundError(false);
     try {
       const qs = new URLSearchParams({ ref: params.ref.trim().toUpperCase() });
       if (params.token) qs.set("token", params.token);
@@ -66,6 +86,13 @@ export function PaymentStatusClient({
         registration?: SanitizedPublicStatus;
         qrPayment?: QrPackagePaymentInfo | null;
       };
+
+      if (res.status === 404 || res.status === 403) {
+        setStatusData(null);
+        setNotFoundError(true);
+        setError(json.error || "Registration Not Found. Please check your Registration ID and mobile number.");
+        return;
+      }
 
       if (!res.ok || !json.registration) {
         setError(json.error || "Unable to find registration.");
@@ -106,10 +133,10 @@ export function PaymentStatusClient({
         return;
       }
 
-      const tokenFromUrl = new URL(statusData.statusUrl).searchParams.get("token") || "";
+      const tokenFromUrl = extractToken(statusData.statusUrl, initialToken);
       await fetchStatus({
         ref: statusData.registrationId,
-        token: tokenFromUrl || initialToken || undefined,
+        token: tokenFromUrl || undefined,
         mobile: mobile || undefined,
       });
     } finally {
@@ -117,23 +144,88 @@ export function PaymentStatusClient({
     }
   };
 
+  const buildPassUrl = (format: "png" | "pdf", download = false): string => {
+    if (!statusData) return "#";
+    const qs = new URLSearchParams({
+      ref: statusData.registrationId,
+      format,
+    });
+    const resolvedToken = extractToken(statusData.statusUrl, initialToken);
+    if (resolvedToken) {
+      qs.set("token", resolvedToken);
+    } else if (mobile.trim()) {
+      qs.set("mobile", mobile.trim());
+    }
+    if (download) {
+      qs.set("download", "1");
+    }
+    return `/api/race-pass?${qs.toString()}`;
+  };
+
+  const handleShareWhatsApp = async () => {
+    if (!statusData) return;
+    setSharingPass(true);
+    try {
+      const runnerName = statusData.fullName || statusData.displayName;
+      const shareText = [
+        `*${EVENT_DETAILS.brandName} — ${EVENT_DETAILS.eventTitle}*`,
+        `Official Runner Pass Confirmed!`,
+        `Name: ${runnerName}`,
+        `Registration ID: ${statusData.registrationId}`,
+        `Category: ${statusData.packageLabel}`,
+        `Venue: ${EVENT_DETAILS.venueFull} (${EVENT_DETAILS.eventShortDate}, 6:00 AM)`,
+        `View & Download Pass: ${statusData.statusUrl}`,
+      ].join("\n");
+
+      const pngUrl = buildPassUrl("png", false);
+      if (typeof navigator !== "undefined" && "share" in navigator && "canShare" in navigator) {
+        try {
+          const imgRes = await fetch(pngUrl);
+          if (imgRes.ok) {
+            const blob = await imgRes.blob();
+            const file = new File(
+              [blob],
+              `TheStage1-Race-Pass-${statusData.registrationId}.png`,
+              { type: "image/png" }
+            );
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({
+                title: `TheStage1 Runner Pass — ${statusData.registrationId}`,
+                text: shareText,
+                files: [file],
+              });
+              return;
+            }
+          }
+        } catch {
+          // Fall back to WhatsApp deep link
+        }
+      }
+
+      const waUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+      window.open(waUrl, "_blank", "noopener,noreferrer");
+    } finally {
+      setSharingPass(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <form
         onSubmit={handleLookupSubmit}
-        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+        className="rounded-2xl border border-sky-200 bg-white p-6 shadow-sm"
       >
-        <h2 className="text-base font-bold text-slate-900">
-          Look Up Registration & Payment Status
+        <h2 className="text-base font-bold text-[#0C2D48]">
+          Look Up Registration &amp; Race Pass Status
         </h2>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-[#475569]">
           Enter your Registration ID and registered 10-digit mobile number to check your
-          payment state.
+          payment state and download your Official Race Pass.
         </p>
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="refInput" className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="refInput" className="block text-xs font-semibold text-[#0C2D48]">
               Registration ID
             </label>
             <input
@@ -143,12 +235,12 @@ export function PaymentStatusClient({
               onChange={(e) => setRegistrationId(e.target.value.toUpperCase())}
               placeholder="TS1-AB12CD"
               required
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-sm uppercase outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              className="mt-1 w-full rounded-xl border border-sky-200 px-3.5 py-2.5 font-mono text-sm uppercase text-[#0C2D48] outline-none focus:border-[#38BDF8] focus:ring-2 focus:ring-[#38BDF8]/30"
             />
           </div>
           <div>
-            <label htmlFor="mobileInput" className="block text-xs font-semibold text-slate-700">
-              Registered Mobile Number
+            <label htmlFor="mobileInput" className="block text-xs font-semibold text-[#0C2D48]">
+              Registered 10-Digit Mobile Number
             </label>
             <input
               id="mobileInput"
@@ -158,25 +250,44 @@ export function PaymentStatusClient({
               onChange={(e) => setMobile(e.target.value)}
               placeholder="9876543210"
               required={!initialToken}
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              className="mt-1 w-full rounded-xl border border-sky-200 px-3.5 py-2.5 text-sm text-[#0C2D48] outline-none focus:border-[#38BDF8] focus:ring-2 focus:ring-[#38BDF8]/30"
             />
           </div>
         </div>
 
         {error && (
-          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
-            {error}
+          <div
+            role="alert"
+            className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            <div>
+              <p className="font-bold">
+                {notFoundError ? "Registration Not Found" : "Unable to Verify"}
+              </p>
+              <p className="mt-0.5">
+                {notFoundError
+                  ? "No matching registration found. Please re-check your Registration ID and 10-digit mobile number and try again."
+                  : error}
+              </p>
+            </div>
           </div>
         )}
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <Link href="/register" className="text-xs font-medium text-indigo-700 hover:underline">
-            Back to Registration Form
-          </Link>
+          {showBackToRegister ? (
+            <Link href="/register" className="text-xs font-semibold text-[#0C2D48] hover:underline">
+              ← Back to Registration Form
+            </Link>
+          ) : (
+            <span className="text-[11px] text-[#475569]">
+              Verified pass unlocks immediately once payment is Paid.
+            </span>
+          )}
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#0C2D48] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:opacity-95 disabled:opacity-60"
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -189,13 +300,15 @@ export function PaymentStatusClient({
       </form>
 
       {statusData && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
+        <div className="rounded-2xl border border-sky-200 bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-sky-100 pb-4">
             <div>
-              <p className="text-xs font-medium text-slate-500">Participant</p>
-              <h3 className="text-lg font-bold text-slate-900">{statusData.displayName}</h3>
-              <p className="mt-0.5 font-mono text-xs text-slate-600">
-                Registration ID: <strong>{statusData.registrationId}</strong>
+              <p className="text-xs font-medium text-[#475569]">Participant</p>
+              <h3 className="text-lg font-extrabold text-[#0C2D48]">
+                {statusData.fullName || statusData.displayName}
+              </h3>
+              <p className="mt-0.5 font-mono text-xs text-[#475569]">
+                Registration ID: <strong className="text-[#0C2D48]">{statusData.registrationId}</strong>
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -203,15 +316,14 @@ export function PaymentStatusClient({
               <button
                 type="button"
                 onClick={() => {
-                  const tokenParam =
-                    new URL(statusData.statusUrl).searchParams.get("token") || initialToken;
+                  const tokenParam = extractToken(statusData.statusUrl, initialToken);
                   void fetchStatus({
                     ref: statusData.registrationId,
                     token: tokenParam || undefined,
                     mobile: mobile || undefined,
                   });
                 }}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1 rounded-lg border border-sky-200 px-2.5 py-1.5 text-xs font-medium text-[#0C2D48] hover:bg-[#E0F2FE]/50"
                 title="Refresh status"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
@@ -221,49 +333,105 @@ export function PaymentStatusClient({
           </div>
 
           <div className="mt-5 grid gap-4 sm:grid-cols-3">
-            <div className="rounded-xl bg-slate-50 p-3.5">
-              <p className="text-xs text-slate-500">Package</p>
-              <p className="mt-1 text-sm font-bold text-slate-900">
+            <div className="rounded-xl bg-[#E0F2FE]/50 p-3.5">
+              <p className="text-xs text-[#475569]">Race Category</p>
+              <p className="mt-1 text-sm font-bold text-[#0C2D48]">
                 {statusData.packageLabel}
               </p>
             </div>
-            <div className="rounded-xl bg-slate-50 p-3.5">
-              <p className="text-xs text-slate-500">Fee Amount</p>
-              <p className="mt-1 text-sm font-bold text-slate-900">
+            <div className="rounded-xl bg-[#E0F2FE]/50 p-3.5">
+              <p className="text-xs text-[#475569]">Fee Amount</p>
+              <p className="mt-1 text-sm font-bold text-[#0C2D48]">
                 {formatInrFromPaise(statusData.amountPaise)}
               </p>
             </div>
-            <div className="rounded-xl bg-slate-50 p-3.5">
-              <p className="text-xs text-slate-500">Merchant Reference</p>
-              <p className="mt-1 break-all font-mono text-xs font-semibold text-slate-800">
+            <div className="rounded-xl bg-[#E0F2FE]/50 p-3.5">
+              <p className="text-xs text-[#475569]">Merchant Reference</p>
+              <p className="mt-1 break-all font-mono text-xs font-semibold text-[#0C2D48]">
                 {statusData.merchantReferenceId}
               </p>
             </div>
           </div>
 
+          {/* SCENARIO A: PAYMENT SUCCESSFUL + OFFICIAL RACE PASS */}
           {statusData.paymentStatus === "paid" ? (
-            <div className="mt-5 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-              <div>
-                <p className="font-semibold">Payment Verified & Confirmed</p>
-                <p className="mt-0.5 text-xs">
-                  Your registration for TheStage1 is complete.
-                  {statusData.transactionIdMasked &&
-                    ` Verified Transaction Ref: ${statusData.transactionIdMasked}`}
-                </p>
+            <div className="mt-6 space-y-5">
+              <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#10B981]" />
+                <div>
+                  <p className="font-bold">Payment Successful — Official Race Pass Issued</p>
+                  <p className="mt-0.5 text-xs">
+                    Your registration for {EVENT_DETAILS.brandName} ({EVENT_DETAILS.eventTitle})
+                    is verified and confirmed.
+                    {statusData.transactionIdMasked &&
+                      ` Verified Txn Ref: ${statusData.transactionIdMasked}`}
+                  </p>
+                </div>
+              </div>
+
+              {/* Generated Race Pass Preview */}
+              <div className="overflow-hidden rounded-2xl border-2 border-[#0C2D48]/15 bg-slate-50 p-3 shadow-sm">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={buildPassUrl("png", false)}
+                  alt={`Official Runner Pass for ${statusData.registrationId}`}
+                  className="w-full rounded-xl bg-white object-contain shadow-xs"
+                />
+              </div>
+
+              {/* Required 4 Action Buttons: View, Download PNG, Download PDF, WhatsApp Share */}
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPassLightbox(true)}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#0C2D48]/25 bg-white px-4 py-2.5 text-xs font-bold text-[#0C2D48] hover:bg-[#E0F2FE]/50"
+                >
+                  <Eye className="h-4 w-4" />
+                  View Race Pass
+                </button>
+                <a
+                  href={buildPassUrl("png", true)}
+                  download={`TheStage1-Race-Pass-${statusData.registrationId}.png`}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0C2D48] px-4 py-2.5 text-xs font-bold text-white hover:opacity-95"
+                >
+                  <Download className="h-4 w-4 text-[#38BDF8]" />
+                  Download Race Pass (PNG)
+                </a>
+                <a
+                  href={buildPassUrl("pdf", true)}
+                  download={`TheStage1-Race-Pass-${statusData.registrationId}.pdf`}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF5722] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#e64a19]"
+                >
+                  <FileText className="h-4 w-4" />
+                  Download Race Pass (PDF)
+                </a>
+                <button
+                  type="button"
+                  disabled={sharingPass}
+                  onClick={() => void handleShareWhatsApp()}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#10B981] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#059669] disabled:opacity-60"
+                >
+                  <Share2 className="h-4 w-4" />
+                  {sharingPass ? "Preparing Share..." : "Share Race Pass on WhatsApp"}
+                </button>
               </div>
             </div>
           ) : statusData.paymentStatus === "failed" ||
             statusData.paymentStatus === "expired" ? (
+            /* SCENARIO C: PAYMENT FAILED / EXPIRED (NO PASS GENERATED) */
             <div className="mt-5 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
               <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
               <div className="flex-1">
-                <p className="font-semibold">
+                <p className="font-bold">
                   Payment {statusData.paymentStatus === "failed" ? "Failed" : "Expired"}
                 </p>
                 <p className="mt-0.5 text-xs">
-                  Your spot is not marked Paid yet. Contact the event coordinator with your
-                  Registration ID ({statusData.registrationId}) or retry below if available.
+                  Your payment has not succeeded, so no Race Pass has been generated.
+                  {isCashfreeMode &&
+                  statusData.paymentStatus === "failed" &&
+                  statusData.cashfreeSession
+                    ? " You can retry your payment securely below."
+                    : ` Contact ${EVENT_DETAILS.brandName} with Registration ID (${statusData.registrationId}) if you need assistance.`}
                 </p>
                 {isCashfreeMode &&
                   statusData.paymentStatus === "failed" &&
@@ -287,13 +455,15 @@ export function PaymentStatusClient({
               </div>
             </div>
           ) : isCashfreeMode && statusData.cashfreeSession ? (
+            /* SCENARIO B (CASHFREE): PAYMENT PENDING (NO PASS GENERATED) */
             <div className="mt-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
               <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
               <div className="flex-1">
-                <p className="font-semibold">Cashfree Checkout Ready</p>
+                <p className="font-bold">Payment Pending</p>
                 <p className="mt-0.5 text-xs">
-                  Complete your {formatInrFromPaise(statusData.amountPaise)} payment via
-                  Cashfree (UPI, Cards, Netbanking) to confirm your Race Pass automatically.
+                  Your registration slot is reserved, and your Race Pass will be generated
+                  automatically as soon as your{" "}
+                  {formatInrFromPaise(statusData.amountPaise)} payment is verified.
                 </p>
                 <button
                   type="button"
@@ -310,22 +480,22 @@ export function PaymentStatusClient({
                   <CreditCard className="h-3.5 w-3.5" />
                   {cfLoading
                     ? "Opening Cashfree..."
-                    : `Pay ${formatInrFromPaise(statusData.amountPaise)} with Cashfree`}
+                    : `Complete Payment (${formatInrFromPaise(statusData.amountPaise)})`}
                 </button>
               </div>
             </div>
           ) : isQrMode ? (
+            /* SCENARIO B (QR): PAYMENT PENDING (NO PASS GENERATED) */
             <div className="mt-5 space-y-4">
               {statusData.paymentStatus === "processing" && statusData.submittedUtr && (
                 <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
                   <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
                   <div>
-                    <p className="font-semibold">UTR Submitted — Verification Pending</p>
+                    <p className="font-bold">Payment Pending Verification</p>
                     <p className="mt-0.5 text-xs">
                       Submitted Reference:{" "}
-                      <strong className="font-mono">{statusData.submittedUtr}</strong>. Once
-                      our coordinator verifies your credit in the UPI/bank app, this pass
-                      automatically turns <strong>Paid</strong>.
+                      <strong className="font-mono">{statusData.submittedUtr}</strong>. Your
+                      Race Pass will unlock automatically once our team verifies the payment.
                     </p>
                   </div>
                 </div>
@@ -340,21 +510,22 @@ export function PaymentStatusClient({
               />
             </div>
           ) : (
+            /* SCENARIO B (DEFAULT / BULK): PAYMENT PENDING */
             <div className="mt-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
               <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
               <div className="flex-1">
-                <p className="font-semibold">Payment Awaiting Completion</p>
+                <p className="font-bold">Payment Pending</p>
                 <p className="mt-0.5 text-xs">
                   {statusData.paymentLink
-                    ? "Your unique PhonePe payment link is ready below. Complete your payment to confirm your seat."
-                    : "Your payment is awaiting verification. Once confirmed, this page updates automatically."}
+                    ? "Complete your payment using the link below. Your Race Pass will unlock once payment is confirmed."
+                    : "Your payment is awaiting verification. Once confirmed, return here to download your Race Pass."}
                 </p>
                 {statusData.paymentLink && (
                   <a
                     href={statusData.paymentLink}
-                    className="mt-3 inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                    className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#0C2D48] px-4 py-2 text-xs font-semibold text-white hover:opacity-95"
                   >
-                    Proceed to PhonePe Link
+                    Proceed to Payment Link
                     <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 )}
@@ -368,7 +539,7 @@ export function PaymentStatusClient({
                 Development Mock PhonePe Simulator
               </p>
               <p className="mt-1 text-xs text-indigo-900">
-                PHONEPE_MODE=mock is active. Simulate a verified PhonePe callback outcome below:
+                PHONEPE_MODE=mock is active. Simulate a verified callback outcome below:
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
@@ -398,6 +569,40 @@ export function PaymentStatusClient({
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Full-Size View Race Pass Modal */}
+      {showPassLightbox && statusData && statusData.paymentStatus === "paid" && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Official Race Pass View"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0C2D48]/80 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-4xl overflow-hidden rounded-2xl border border-sky-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between bg-[#0C2D48] px-5 py-3.5 text-white">
+              <p className="text-sm font-bold">
+                Official Runner Pass • {statusData.registrationId}
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowPassLightbox(false)}
+                className="rounded-lg p-1 text-white/80 hover:bg-white/15 hover:text-white"
+                aria-label="Close Race Pass preview"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="bg-slate-100 p-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={buildPassUrl("png", false)}
+                alt={`Official Runner Pass ${statusData.registrationId}`}
+                className="mx-auto max-h-[75vh] w-full rounded-xl object-contain shadow-md"
+              />
+            </div>
+          </div>
         </div>
       )}
     </div>

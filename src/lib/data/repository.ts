@@ -140,6 +140,8 @@ export function buildPublicStatusDto(
   return {
     registrationId: participant.registration_id,
     displayName: maskName(participant.full_name),
+    fullName: participant.full_name,
+    tshirtSize: participant.tshirt_size,
     packageId: participant.package,
     packageLabel: PACKAGES[participant.package].label,
     amountPaise: participant.amount,
@@ -154,6 +156,9 @@ export function buildPublicStatusDto(
     submittedAmountInr:
       submittedAmountPaise !== null ? Math.round(submittedAmountPaise / 100) : null,
     cashfreeSession,
+    racePassGenerated: Boolean(
+      rawMeta.racePassGenerated || participant.payment_status === "paid"
+    ),
     registeredAt: participant.created_at,
     updatedAt: latestAttempt?.updated_at ?? participant.updated_at,
     statusUrl,
@@ -1052,7 +1057,7 @@ export async function purgeExpiredParticipants(nowMs = Date.now()): Promise<numb
 
 let lastAutoPurgeCheckMs = 0;
 
-async function ensureRetentionPurged(): Promise<void> {
+export async function ensureRetentionPurged(): Promise<void> {
   const cutoffMs = Date.parse(DATA_RETENTION_UNTIL_ISO);
   const now = Date.now();
   if (now <= cutoffMs) return;

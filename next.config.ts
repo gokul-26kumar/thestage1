@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  outputFileTracingIncludes: {
+    "/api/**/*": ["./src/lib/race-pass/fonts/**/*", "./public/images/**/*"],
+    "/payment/status": ["./src/lib/race-pass/fonts/**/*", "./public/images/**/*"],
+  },
 };
 
 export default nextConfig;

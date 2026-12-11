@@ -6,6 +6,7 @@ import {
 } from "@/lib/data/repository";
 import { requireAdminSession } from "@/lib/security/admin-guard";
 import { getClientIp } from "@/lib/security/rate-limit";
+import { triggerRacePassForMerchantRef } from "@/lib/race-pass/service";
 import { manualPaymentUpdateSchema } from "@/lib/validation/admin";
 
 export async function POST(request: Request) {
@@ -72,6 +73,10 @@ export async function POST(request: Request) {
     reason: parsed.data.reason,
     ipAddress: getClientIp(request.headers),
   });
+
+  if ((result.attempt?.payment_status ?? parsed.data.newStatus) === "paid") {
+    await triggerRacePassForMerchantRef(parsed.data.merchantReferenceId);
+  }
 
   return NextResponse.json({ ok: true, attempt: result.attempt });
 }

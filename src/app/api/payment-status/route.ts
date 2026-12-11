@@ -6,6 +6,7 @@ import {
 import { getPhonePeMode } from "@/lib/env";
 import { verifyPhonePeTransactionStatus } from "@/lib/phonepe/client";
 import { getQrPaymentConfig, resolveQrPaymentForPackage } from "@/lib/qr-payment";
+import { triggerRacePassOnVerifiedPayment } from "@/lib/race-pass/service";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { verifyStatusToken } from "@/lib/security/status-token";
 import { statusLookupSchema } from "@/lib/validation/registration";
@@ -86,6 +87,11 @@ export async function GET(request: Request) {
         if (refreshed) statusDto = refreshed;
       }
     }
+  }
+
+  if (statusDto.paymentStatus === "paid") {
+    await triggerRacePassOnVerifiedPayment(statusDto.registrationId);
+    statusDto = { ...statusDto, racePassGenerated: true };
   }
 
   const qrPayment =

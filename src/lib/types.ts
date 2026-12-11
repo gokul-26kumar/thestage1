@@ -78,6 +78,8 @@ export interface CashfreeCheckoutSession {
 export interface SanitizedPublicStatus {
   registrationId: string;
   displayName: string;
+  fullName?: string;
+  tshirtSize?: TShirtSize;
   packageId: PackageType;
   packageLabel: string;
   amountPaise: number;
@@ -88,6 +90,7 @@ export interface SanitizedPublicStatus {
   submittedUtr: string | null;
   submittedAmountInr: number | null;
   cashfreeSession?: CashfreeCheckoutSession | null;
+  racePassGenerated?: boolean;
   registeredAt: string;
   updatedAt: string;
   statusUrl: string;

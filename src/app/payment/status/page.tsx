@@ -5,6 +5,7 @@ import {
 import { getPhonePeMode } from "@/lib/env";
 import { verifyPhonePeTransactionStatus } from "@/lib/phonepe/client";
 import { getQrPaymentConfig, resolveQrPaymentForPackage } from "@/lib/qr-payment";
+import { triggerRacePassOnVerifiedPayment } from "@/lib/race-pass/service";
 import { verifyStatusToken } from "@/lib/security/status-token";
 import { PaymentStatusClient } from "@/components/payment-status-client";
 import { SiteFooter } from "@/components/site-footer";
@@ -57,6 +58,11 @@ export default async function PaymentStatusPage({
           validToken: true,
         });
       }
+    }
+
+    if (initialStatus && initialStatus.paymentStatus === "paid") {
+      await triggerRacePassOnVerifiedPayment(initialStatus.registrationId);
+      initialStatus = { ...initialStatus, racePassGenerated: true };
     }
   }
 

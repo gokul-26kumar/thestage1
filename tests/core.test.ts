@@ -16,12 +16,14 @@ import { createStatusToken, verifyStatusToken } from "../src/lib/security/status
 import { mapPhonePeOrderState } from "../src/lib/phonepe/client";
 import { DATA_RETENTION_UNTIL_ISO } from "../src/lib/constants";
 import {
+  applyVerifiedPaymentTransition,
   createRegistrationRecord,
   DuplicateUtrError,
   getRemainingCapacitySummary,
   purgeExpiredParticipants,
   submitQrPaymentUtr,
 } from "../src/lib/data/repository";
+import { ensureRacePassPdf, ensureRacePassPng } from "../src/lib/race-pass/service";
 import {
   qrUtrSubmissionSchema,
   resolveQrPaymentForPackage,
@@ -387,4 +389,91 @@ test("Cashfree webhook HMAC signature verification and order state mapping work 
   );
   assert.equal(mapCashfreeStates("EXPIRED", []).status, "expired");
   assert.equal(mapCashfreeStates("ACTIVE", []).status, "link_generated");
+});
+
+test("Race Pass generates PNG and PDF only after verified Paid status, deduplicates, and enforces mobile auth", async () => {
+  const created = await createRegistrationRecord({
+    fullName: "Ananya Deshmukh",
+    age: 29,
+    gender: "Female",
+    mobile: "9876540011",
+    whatsapp: "9876540011",
+    email: "ananya@example.com",
+    city: "Bengaluru",
+    emergencyContact: "9876540012",
+    tshirtSize: "M",
+    packageId: "10k",
+    privacyConsent: true,
+    turnstileToken: "",
+  });
+
+  // Scenario B: Pending registration must not generate a Race Pass
+  const pendingRes = await ensureRacePassPng({
+    registrationId: created.participant.registration_id,
+    mobile: "9876540011",
+  });
+  assert.equal(pendingRes.ok, false);
+  if (!pendingRes.ok) {
+    assert.equal(pendingRes.reason, "not_paid");
+  }
+
+  // Wrong mobile must be rejected
+  const wrongMobile = await ensureRacePassPng({
+    registrationId: created.participant.registration_id,
+    mobile: "9876549999",
+  });
+  assert.equal(wrongMobile.ok, false);
+  if (!wrongMobile.ok) {
+    assert.equal(wrongMobile.reason, "not_found");
+  }
+
+  // Scenario C: Failed payment must not generate a Race Pass
+  await applyVerifiedPaymentTransition({
+    merchantReferenceId: created.paymentAttempt.merchant_reference_id,
+    newStatus: "failed",
+  });
+  const failedRes = await ensureRacePassPng({
+    registrationId: created.participant.registration_id,
+    mobile: "9876540011",
+  });
+  assert.equal(failedRes.ok, false);
+  if (!failedRes.ok) {
+    assert.equal(failedRes.reason, "not_paid");
+    assert.equal(failedRes.paymentStatus, "failed");
+  }
+
+  // Scenario A: Verified Paid payment unlocks high-res PNG + PDF without duplicate regeneration
+  await applyVerifiedPaymentTransition({
+    merchantReferenceId: created.paymentAttempt.merchant_reference_id,
+    newStatus: "paid",
+    transactionId: "CF_PAY_987654321",
+  });
+
+  const firstGen = await ensureRacePassPng({
+    registrationId: created.participant.registration_id,
+    mobile: "9876540011",
+  });
+  assert.equal(firstGen.ok, true);
+  if (firstGen.ok) {
+    assert.equal(firstGen.newlyGenerated, true);
+    assert.equal(firstGen.pngBuffer.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  }
+
+  const secondGen = await ensureRacePassPng({
+    registrationId: created.participant.registration_id,
+    mobile: "9876540011",
+  });
+  assert.equal(secondGen.ok, true);
+  if (secondGen.ok) {
+    assert.equal(secondGen.newlyGenerated, false);
+  }
+
+  const pdfRes = await ensureRacePassPdf({
+    registrationId: created.participant.registration_id,
+    mobile: "9876540011",
+  });
+  assert.equal(pdfRes.ok, true);
+  if (pdfRes.ok) {
+    assert.equal(pdfRes.pdfBuffer.subarray(0, 5).toString("utf8"), "%PDF-");
+  }
 });

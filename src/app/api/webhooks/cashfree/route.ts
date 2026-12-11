@@ -10,6 +10,7 @@ import {
   recordWebhookEventIdempotent,
 } from "@/lib/data/repository";
 import { getPhonePeMode } from "@/lib/env";
+import { triggerRacePassForMerchantRef } from "@/lib/race-pass/service";
 
 interface CashfreeWebhookPayload {
   type?: string;
@@ -155,6 +156,10 @@ export async function POST(request: Request) {
       webhookSyncedAt: new Date().toISOString(),
     },
   });
+
+  if (finalStatus === "paid") {
+    await triggerRacePassForMerchantRef(orderId);
+  }
 
   return NextResponse.json({ ok: true, status: finalStatus });
 }
