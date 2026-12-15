@@ -78,6 +78,10 @@ interface PayuTxnsResponse {
 
 let cachedToken: { token: string; expiresAtMs: number; key: string } | null = null;
 
+export function toPayuInvoiceNumber(merchantReferenceId: string): string {
+  return merchantReferenceId.replace(/[^A-Za-z0-9]/g, "");
+}
+
 function formatIstDate(date: Date): string {
   const istMs = date.getTime() + 5.5 * 60 * 60 * 1000;
   return new Date(istMs).toISOString().slice(0, 10);
@@ -212,11 +216,13 @@ export async function createPayuPaymentLink(
   const envLower: Lowercase<PayuEnv> =
     creds?.env === "PRODUCTION" ? "production" : "sandbox";
 
+  const invoiceNumber = toPayuInvoiceNumber(input.merchantReferenceId);
+
   if (!creds) {
     return {
       ok: false,
       paymentLink: null,
-      invoiceNumber: input.merchantReferenceId,
+      invoiceNumber,
       environment: envLower,
       status: null,
       errorMessage: "PayU credentials are not configured.",
@@ -228,7 +234,7 @@ export async function createPayuPaymentLink(
     return {
       ok: false,
       paymentLink: null,
-      invoiceNumber: input.merchantReferenceId,
+      invoiceNumber,
       environment: envLower,
       status: null,
       errorMessage: tokenResult.error,
@@ -253,7 +259,7 @@ export async function createPayuPaymentLink(
         subAmount: Number((input.amountPaise / 100).toFixed(2)),
         description: `TheStage1 Marathon Registration (${input.registrationId})`,
         source: "API",
-        invoiceNumber: input.merchantReferenceId,
+        invoiceNumber,
         currency: "INR",
         tax: 0,
         shippingCharge: 0,
@@ -278,7 +284,7 @@ export async function createPayuPaymentLink(
       return {
         ok: false,
         paymentLink: null,
-        invoiceNumber: input.merchantReferenceId,
+        invoiceNumber,
         environment: envLower,
         status: data.result?.status ?? null,
         errorMessage:
@@ -289,7 +295,7 @@ export async function createPayuPaymentLink(
     return {
       ok: true,
       paymentLink: data.result.paymentLink,
-      invoiceNumber: data.result.invoiceNumber || input.merchantReferenceId,
+      invoiceNumber: data.result.invoiceNumber || invoiceNumber,
       environment: envLower,
       status: data.result.status || "active",
     };
@@ -297,7 +303,7 @@ export async function createPayuPaymentLink(
     return {
       ok: false,
       paymentLink: null,
-      invoiceNumber: input.merchantReferenceId,
+      invoiceNumber,
       environment: envLower,
       status: null,
       errorMessage:
@@ -315,6 +321,7 @@ export async function verifyPayuPaymentLinkStatus(
   const tokenResult = await getPayuAccessToken();
   if (!tokenResult.ok) return null;
 
+  const invoiceNumber = toPayuInvoiceNumber(merchantReferenceId);
   const headers = {
     Authorization: `Bearer ${tokenResult.token}`,
     mid: creds.merchantId,
@@ -323,7 +330,7 @@ export async function verifyPayuPaymentLinkStatus(
 
   try {
     const linkRes = await fetch(
-      `${creds.apiBaseUrl}/payment-links/${encodeURIComponent(merchantReferenceId)}`,
+      `${creds.apiBaseUrl}/payment-links/${encodeURIComponent(invoiceNumber)}`,
       { headers, cache: "no-store" }
     );
 
@@ -357,7 +364,7 @@ export async function verifyPayuPaymentLinkStatus(
 
       const txnsRes = await fetch(
         `${creds.apiBaseUrl}/payment-links/${encodeURIComponent(
-          merchantReferenceId
+          invoiceNumber
         )}/txns?pageSize=10&dateFrom=${encodeURIComponent(fromDate)}&dateTo=${encodeURIComponent(
           toDate
         )}`,
@@ -377,7 +384,7 @@ export async function verifyPayuPaymentLinkStatus(
 
       if (!txId) {
         // Fallback so PayU-verified Paid link still passes transition gate when OneAPI reports Paid + full collected amount
-        txId = `PAYU-${linkBody.result.invoiceNumber || merchantReferenceId}`;
+        txId = `PAYU-${linkBody.result.invoiceNumber || invoiceNumber}`;
       }
     }
 
@@ -385,7 +392,7 @@ export async function verifyPayuPaymentLinkStatus(
       verified: mappedStatus === "paid",
       paymentStatus: mappedStatus,
       transactionId: txId,
-      providerOrderId: linkBody.result.invoiceNumber || merchantReferenceId,
+      providerOrderId: linkBody.result.invoiceNumber || invoiceNumber,
       raw: {
         link: linkBody.result,
         txns: txnsRaw,

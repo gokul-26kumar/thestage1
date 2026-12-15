@@ -1065,3 +1065,27 @@ export async function ensureRetentionPurged(): Promise<void> {
   lastAutoPurgeCheckMs = now;
   await purgeExpiredParticipants(now);
 }
+
+export async function resolveMerchantReferenceId(
+  refOrProviderOrderId: string
+): Promise<string> {
+  const clean = refOrProviderOrderId.trim();
+  if (!clean) return clean;
+
+  if (getStorageMode() === "memory") {
+    const found = getMemoryStore().paymentAttempts.find(
+      (a) => a.merchant_reference_id === clean || a.provider_order_id === clean
+    );
+    return found?.merchant_reference_id || clean;
+  }
+
+  const supabase = createSupabaseAdminClient();
+  const { data } = await supabase
+    .from("payment_attempts")
+    .select("merchant_reference_id")
+    .or(`merchant_reference_id.eq.${clean},provider_order_id.eq.${clean}`)
+    .limit(1)
+    .maybeSingle();
+
+  return (data?.merchant_reference_id as string | undefined) || clean;
+}

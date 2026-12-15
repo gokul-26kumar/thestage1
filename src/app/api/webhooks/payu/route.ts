@@ -4,6 +4,7 @@ import type { PaymentStatus } from "@/lib/constants";
 import {
   applyVerifiedPaymentTransition,
   recordWebhookEventIdempotent,
+  resolveMerchantReferenceId,
 } from "@/lib/data/repository";
 import { getPayuCredentials, getPhonePeMode } from "@/lib/env";
 import { verifyPayuPaymentLinkStatus } from "@/lib/payu/client";
@@ -58,13 +59,14 @@ export async function POST(request: Request) {
     }
   }
 
-  const merchantRef = pickString(flatPayload, [
+  const rawRef = pickString(flatPayload, [
     "invoiceNumber",
     "invoice_number",
     "merchantReferenceId",
     "txnid",
     "orderId",
   ]);
+  const merchantRef = rawRef ? await resolveMerchantReferenceId(rawRef) : null;
   const eventType =
     pickString(flatPayload, ["event", "eventType", "type"]) || "PAYU_PAYMENT_LINK_WEBHOOK";
   const txIdHint = pickString(flatPayload, ["mihpayid", "transactionId", "bank_ref_num"]);
