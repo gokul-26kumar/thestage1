@@ -19,8 +19,8 @@ const ALLOWED_IMAGE_TYPES: Record<string, string> = {
 };
 
 const DEFAULT_QR_CONFIG: QrPaymentConfig = {
-  qr5kUrl: "/images/upi-payment-qr.jpg",
-  qr10kUrl: "/images/upi-payment-qr.jpg",
+  qr5kUrl: "/images/phonepe-akshay-qr.jpg",
+  qr10kUrl: "/images/phonepe-akshay-qr.jpg",
   upiId: null,
   payeeName: "AKSHAY KUMAR N G",
   sameQrForBoth: true,
