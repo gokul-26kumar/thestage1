@@ -5,6 +5,7 @@ import {
   StandardCheckoutPayRequest,
 } from "@phonepe-pg/pg-sdk-node";
 import { createCashfreeOrder, verifyCashfreeOrderStatus } from "@/lib/cashfree/client";
+import { createPayuPaymentLink, verifyPayuPaymentLinkStatus } from "@/lib/payu/client";
 import { getAppUrl, getPhonePeMode } from "@/lib/env";
 import type { PaymentStatus } from "@/lib/constants";
 import { generateStatusXVerify, generateXVerify } from "./crypto";
@@ -20,7 +21,7 @@ export interface CreatePaymentLinkRequest {
 }
 
 export interface CreatePaymentLinkResult {
-  mode: "cashfree" | "api" | "bulk" | "qr" | "mock";
+  mode: "payu" | "cashfree" | "api" | "bulk" | "qr" | "mock";
   paymentStatus: PaymentStatus;
   paymentLink: string | null;
   providerOrderId: string | null;
@@ -87,6 +88,23 @@ export async function createPhonePePaymentLink(
   input: CreatePaymentLinkRequest
 ): Promise<CreatePaymentLinkResult> {
   const mode = getPhonePeMode();
+
+  if (mode === "payu") {
+    const link = await createPayuPaymentLink(input);
+    return {
+      mode: "payu",
+      paymentStatus: link.ok ? "link_generated" : "pending",
+      paymentLink: link.paymentLink,
+      providerOrderId: link.invoiceNumber,
+      metadata: {
+        gateway: "payu",
+        payuEnv: link.environment.toUpperCase(),
+        paymentLink: link.paymentLink,
+        linkStatus: link.status,
+        error: link.errorMessage,
+      },
+    };
+  }
 
   if (mode === "cashfree") {
     const order = await createCashfreeOrder(input);
@@ -317,6 +335,9 @@ export async function verifyPhonePeTransactionStatus(
   merchantReferenceId: string
 ): Promise<PhonePeStatusCheckResult | null> {
   const mode = getPhonePeMode();
+  if (mode === "payu") {
+    return verifyPayuPaymentLinkStatus(merchantReferenceId);
+  }
   if (mode === "cashfree") {
     return verifyCashfreeOrderStatus(merchantReferenceId);
   }

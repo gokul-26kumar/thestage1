@@ -95,6 +95,7 @@ export function RegisterPageTabs({
             initialToken=""
             isQrMode={paymentMode === "qr"}
             isCashfreeMode={paymentMode === "cashfree"}
+            isPayuMode={paymentMode === "payu"}
             isMockMode={paymentMode === "mock" && process.env.NODE_ENV !== "production"}
             showBackToRegister={false}
           />

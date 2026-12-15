@@ -123,6 +123,8 @@ export async function POST(request: Request) {
         gatewayError:
           linkResult.mode === "cashfree" && !dto.cashfreeSession
             ? ((linkResult.metadata.error as string | undefined) || "Cashfree checkout initialization failed.")
+            : linkResult.mode === "payu" && !dto.paymentLink
+            ? ((linkResult.metadata.error as string | undefined) || "PayU payment link initialization failed.")
             : null,
       },
       { status: 201 }

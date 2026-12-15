@@ -39,6 +39,7 @@ export function PaymentStatusClient({
   initialToken,
   isQrMode = false,
   isCashfreeMode = false,
+  isPayuMode = false,
   isMockMode,
   showBackToRegister = true,
 }: {
@@ -48,6 +49,7 @@ export function PaymentStatusClient({
   initialToken: string;
   isQrMode?: boolean;
   isCashfreeMode?: boolean;
+  isPayuMode?: boolean;
   isMockMode: boolean;
   showBackToRegister?: boolean;
 }) {
@@ -431,6 +433,10 @@ export function PaymentStatusClient({
                   statusData.paymentStatus === "failed" &&
                   statusData.cashfreeSession
                     ? " You can retry your payment securely below."
+                    : isPayuMode &&
+                      statusData.paymentStatus === "failed" &&
+                      statusData.paymentLink
+                    ? " You can retry your payment securely with PayU below."
                     : ` Contact ${EVENT_DETAILS.brandName} with Registration ID (${statusData.registrationId}) if you need assistance.`}
                 </p>
                 {isCashfreeMode &&
@@ -451,6 +457,17 @@ export function PaymentStatusClient({
                       <CreditCard className="h-3.5 w-3.5" />
                       {cfLoading ? "Opening Cashfree..." : "Retry Payment with Cashfree"}
                     </button>
+                  )}
+                {isPayuMode &&
+                  statusData.paymentStatus === "failed" &&
+                  statusData.paymentLink && (
+                    <a
+                      href={statusData.paymentLink}
+                      className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#FF5722] px-4 py-2 text-xs font-bold text-white hover:bg-[#e64a19]"
+                    >
+                      <CreditCard className="h-3.5 w-3.5" />
+                      Retry Payment with PayU
+                    </a>
                   )}
               </div>
             </div>

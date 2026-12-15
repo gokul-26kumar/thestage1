@@ -1,7 +1,8 @@
 export type StorageMode = "supabase" | "memory";
-export type PhonePeMode = "cashfree" | "qr" | "bulk" | "api" | "mock";
+export type PhonePeMode = "payu" | "cashfree" | "qr" | "bulk" | "api" | "mock";
 export type WebhookAuthMode = "hmac" | "basic" | "x_verify";
 export type CashfreeEnv = "SANDBOX" | "PRODUCTION";
+export type PayuEnv = "SANDBOX" | "PRODUCTION";
 
 export function getAppUrl(): string {
   return (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");
@@ -34,6 +35,7 @@ export function getStorageMode(): StorageMode {
 export function getPhonePeMode(): PhonePeMode {
   const mode = (process.env.PAYMENT_MODE || process.env.PHONEPE_MODE)?.toLowerCase();
   if (
+    mode === "payu" ||
     mode === "cashfree" ||
     mode === "qr" ||
     mode === "api" ||
@@ -43,6 +45,44 @@ export function getPhonePeMode(): PhonePeMode {
     return mode;
   }
   return "qr";
+}
+
+export function getPayuCredentials(): {
+  clientId: string;
+  clientSecret: string;
+  merchantId: string;
+  merchantKey: string;
+  env: PayuEnv;
+  oauthUrl: string;
+  apiBaseUrl: string;
+} | null {
+  const clientId = process.env.PAYU_CLIENT_ID?.trim() || "";
+  const clientSecret = process.env.PAYU_CLIENT_SECRET?.trim() || "";
+  const merchantId = process.env.PAYU_MERCHANT_ID?.trim() || "";
+  if (!clientId || !clientSecret || !merchantId) return null;
+
+  const configuredEnv = process.env.PAYU_ENV?.trim().toUpperCase();
+  const env: PayuEnv =
+    configuredEnv === "SANDBOX" ? "SANDBOX" : "PRODUCTION";
+
+  const oauthUrl =
+    env === "PRODUCTION"
+      ? "https://accounts.payu.in/oauth/token"
+      : "https://uat-accounts.payu.in/oauth/token";
+  const apiBaseUrl =
+    env === "PRODUCTION"
+      ? "https://oneapi.payu.in"
+      : "https://uatoneapi.payu.in";
+
+  return {
+    clientId,
+    clientSecret,
+    merchantId,
+    merchantKey: (process.env.PAYU_MERCHANT_KEY || process.env.PAYU_SALT_KEY || "").trim(),
+    env,
+    oauthUrl,
+    apiBaseUrl,
+  };
 }
 
 export function getCashfreeCredentials(): {

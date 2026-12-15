@@ -140,7 +140,7 @@ export async function ensureRacePassPng(params: {
   // Backend gateway verification fallback before rejecting non-paid records
   if (
     participant.payment_status !== "paid" &&
-    (getPhonePeMode() === "cashfree" || getPhonePeMode() === "api") &&
+    (getPhonePeMode() === "payu" || getPhonePeMode() === "cashfree" || getPhonePeMode() === "api") &&
     attempt?.merchant_reference_id &&
     ["pending", "link_generated", "link_sent", "processing", "failed"].includes(
       participant.payment_status

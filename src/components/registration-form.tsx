@@ -44,7 +44,7 @@ import { StatusBadge } from "./status-badge";
 import { TurnstileWidget } from "./turnstile-widget";
 
 type WizardStep = 1 | 2 | 3;
-type GatewayMode = "cashfree" | "api" | "bulk" | "qr" | "mock";
+type GatewayMode = "payu" | "cashfree" | "api" | "bulk" | "qr" | "mock";
 
 interface CreatedRegistrationState {
   mode: GatewayMode;
@@ -92,7 +92,9 @@ export function RegistrationForm({
       id: 2 as const,
       label: "2. Payment & Confirmation",
       sub:
-        paymentMode === "cashfree"
+        paymentMode === "payu"
+          ? "PayU secure checkout"
+          : paymentMode === "cashfree"
           ? "Cashfree secure checkout"
           : paymentMode === "qr"
           ? "QR / UPI payment & UTR"
@@ -206,7 +208,9 @@ export function RegistrationForm({
       setStep(2);
       setShowPaymentModal(true);
 
-      if (nextState.mode === "cashfree" && nextState.cashfree) {
+      if (nextState.mode === "payu" && nextState.registration.paymentLink) {
+        window.location.assign(nextState.registration.paymentLink);
+      } else if (nextState.mode === "cashfree" && nextState.cashfree) {
         void handleOpenCashfree(nextState.cashfree);
       } else if (nextState.gatewayError) {
         setCashfreeError(nextState.gatewayError);
@@ -777,7 +781,14 @@ export function RegistrationForm({
               <div className="mt-3 flex items-start gap-2 rounded-xl border border-sky-100 bg-[#E0F2FE]/45 px-3 py-2.5 text-[11px] leading-relaxed text-[#475569]">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#10B981]" />
                 <span>
-                  {paymentMode === "cashfree" ? (
+                  {paymentMode === "payu" ? (
+                    <>
+                      Secured by <strong className="text-[#0C2D48]">PayU Payment Gateway</strong>{" "}
+                      (UPI, Cards & Netbanking) for{" "}
+                      <strong className="text-[#0C2D48]">5 KM (₹799)</strong> and{" "}
+                      <strong className="text-[#0C2D48]">10 KM (₹999)</strong>.
+                    </>
+                  ) : paymentMode === "cashfree" ? (
                     <>
                       Secured by <strong className="text-[#0C2D48]">Cashfree Payment Gateway</strong>{" "}
                       (UPI, Cards & Netbanking) for{" "}
@@ -901,13 +912,16 @@ export function RegistrationForm({
                       </>
                     )}
                   </button>
-                ) : createdState.mode === "api" && createdState.registration.paymentLink ? (
+                ) : (createdState.mode === "payu" || createdState.mode === "api") &&
+                  createdState.registration.paymentLink ? (
                   <a
                     href={createdState.registration.paymentLink}
                     className="inline-flex items-center gap-2 rounded-xl bg-[#FF5722] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#e64a19]"
                   >
                     <CreditCard className="h-4 w-4" />
-                    Proceed to PhonePe Checkout
+                    {createdState.mode === "payu"
+                      ? `Pay ₹${PACKAGES[createdState.registration.packageId].amountInr} with PayU`
+                      : "Proceed to PhonePe Checkout"}
                   </a>
                 ) : (
                   <button
@@ -1040,7 +1054,9 @@ export function RegistrationForm({
               <div className="flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-[#38BDF8]" />
                 <h2 id="checkout-modal-title" className="text-base font-bold">
-                  {createdState.mode === "cashfree"
+                  {createdState.mode === "payu"
+                    ? `PayU Secure Checkout • ₹${PACKAGES[createdState.registration.packageId].amountInr}`
+                    : createdState.mode === "cashfree"
                     ? `Cashfree Secure Checkout • ₹${PACKAGES[createdState.registration.packageId].amountInr}`
                     : createdState.mode === "qr"
                     ? `Complete Payment • ₹${PACKAGES[createdState.registration.packageId].amountInr}`
@@ -1164,7 +1180,10 @@ export function RegistrationForm({
                         href={createdState.registration.paymentLink}
                         className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF5722] px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#e64a19]"
                       >
-                        Proceed to Payment Link
+                        <CreditCard className="h-4 w-4" />
+                        {createdState.mode === "payu"
+                          ? `Pay ₹${PACKAGES[createdState.registration.packageId].amountInr} with PayU`
+                          : "Proceed to Payment"}
                       </a>
                     ) : null}
                     <button

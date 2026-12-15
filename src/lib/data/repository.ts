@@ -170,7 +170,7 @@ export async function createRegistrationRecord(
 ): Promise<CreatedRegistration> {
   const phonePeMode = getPhonePeMode();
   const source: PaymentSource =
-    phonePeMode === "api" || phonePeMode === "cashfree"
+    phonePeMode === "api" || phonePeMode === "cashfree" || phonePeMode === "payu"
       ? "api"
       : phonePeMode === "mock"
       ? "mock"

@@ -8,6 +8,7 @@ import {
   writeAdminAuditLog,
 } from "@/lib/data/repository";
 import { verifyPhonePeTransactionStatus } from "@/lib/phonepe/client";
+import { triggerRacePassForMerchantRef } from "@/lib/race-pass/service";
 import { requireAdminSession } from "@/lib/security/admin-guard";
 import { getClientIp } from "@/lib/security/rate-limit";
 
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "Live payment Status API check is only available when Cashfree or PhonePe API credentials are configured.",
+          "Live payment Status API check is only available when PayU, Cashfree, or PhonePe API credentials are configured.",
       },
       { status: 400 }
     );
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
 
   if (result.paymentStatus === "paid" && (!result.verified || !result.transactionId)) {
     return NextResponse.json(
-      { error: "PhonePe Status API did not return a verified transaction ID." },
+      { error: "Gateway Status API did not return a verified transaction ID." },
       { status: 409 }
     );
   }
@@ -86,10 +87,14 @@ export async function POST(request: Request) {
     metadata: { verifiedByAdminViaStatusApi: admin.email, statusApiRaw: result.raw },
   });
 
+  if (transition.attempt?.payment_status === "paid") {
+    await triggerRacePassForMerchantRef(parsed.data.merchantReferenceId);
+  }
+
   await writeAdminAuditLog({
     adminUserId: admin.userId,
     adminEmail: admin.email,
-    action: "ADMIN_VERIFY_PHONEPE_STATUS",
+    action: "ADMIN_VERIFY_GATEWAY_STATUS",
     targetTable: "payment_attempts",
     targetId: attempt.payment_id,
     previousState: { payment_status: attempt.payment_status },
@@ -97,7 +102,7 @@ export async function POST(request: Request) {
       payment_status: transition.attempt?.payment_status ?? result.paymentStatus,
       transaction_id: result.transactionId,
     },
-    reason: "Administrator triggered PhonePe Status API verification",
+    reason: "Administrator triggered live gateway Status API verification",
     ipAddress: getClientIp(request.headers),
   });
 
