@@ -89,6 +89,7 @@ export interface SanitizedPublicStatus {
   transactionIdMasked: string | null;
   submittedUtr: string | null;
   submittedAmountInr: number | null;
+  submittedScreenshot?: boolean;
   cashfreeSession?: CashfreeCheckoutSession | null;
   racePassGenerated?: boolean;
   registeredAt: string;

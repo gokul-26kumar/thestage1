@@ -74,9 +74,16 @@ export async function POST(request: Request) {
     ipAddress: getClientIp(request.headers),
   });
 
+  let racePassGenerated = false;
   if ((result.attempt?.payment_status ?? parsed.data.newStatus) === "paid") {
-    await triggerRacePassForMerchantRef(parsed.data.merchantReferenceId);
+    racePassGenerated = await triggerRacePassForMerchantRef(
+      parsed.data.merchantReferenceId
+    );
   }
 
-  return NextResponse.json({ ok: true, attempt: result.attempt });
+  return NextResponse.json({
+    ok: true,
+    attempt: result.attempt,
+    racePassGenerated,
+  });
 }

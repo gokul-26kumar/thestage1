@@ -6,8 +6,10 @@ import type { QrPackagePaymentInfo, QrPaymentConfig } from "./types";
 import { INDIAN_PHONE_REGEX, normalizeIndianPhone } from "./validation/registration";
 
 const STORAGE_BUCKET = "payment-assets";
+const PROOF_STORAGE_BUCKET = "payment-proofs";
 const CONFIG_OBJECT_PATH = "qr-config.json";
 const MAX_QR_FILE_BYTES = 4 * 1024 * 1024; // 4 MB
+const MAX_PROOF_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 const ALLOWED_IMAGE_TYPES: Record<string, string> = {
   "image/png": "png",
@@ -19,15 +21,23 @@ const ALLOWED_IMAGE_TYPES: Record<string, string> = {
 const DEFAULT_QR_CONFIG: QrPaymentConfig = {
   qr5kUrl: "/images/upi-payment-qr.jpg",
   qr10kUrl: "/images/upi-payment-qr.jpg",
-  upiId: "917619562842@sbi",
-  payeeName: "Swasthyas",
+  upiId: null,
+  payeeName: "AKSHAY KUMAR N G",
   sameQrForBoth: true,
   updatedAt: null,
 };
 
 const globalForQr = globalThis as typeof globalThis & {
   __stage1QrConfig?: QrPaymentConfig;
+  __stage1Proofs?: Map<string, { buffer: Buffer; mime: string }>;
 };
+
+function getMemoryProofStore(): Map<string, { buffer: Buffer; mime: string }> {
+  if (!globalForQr.__stage1Proofs) {
+    globalForQr.__stage1Proofs = new Map();
+  }
+  return globalForQr.__stage1Proofs;
+}
 
 function getMemoryQrConfig(): QrPaymentConfig {
   if (!globalForQr.__stage1QrConfig) {
@@ -126,8 +136,8 @@ export const qrUtrSubmissionSchema = z
         z
           .string()
           .regex(
-            /^[A-Z0-9]{8,40}$/,
-            "Enter a valid UPI UTR / Transaction Reference ID (8–40 letters or digits)."
+            /^[A-Z0-9]{6,40}$/,
+            "Enter a valid UPI UTR / Transaction Reference ID (6–40 letters or digits)."
           )
       ),
   })
@@ -302,4 +312,97 @@ export async function saveQrPaymentConfig(input: {
   }
 
   return normalized;
+}
+
+async function ensurePrivateProofBucket() {
+  const supabase = createSupabaseAdminClient();
+  const { data: buckets, error: listError } = await supabase.storage.listBuckets();
+  if (listError) {
+    throw new Error(`Unable to inspect storage buckets: ${listError.message}`);
+  }
+  const exists = (buckets ?? []).some((b) => b.name === PROOF_STORAGE_BUCKET);
+  if (!exists) {
+    const { error: createError } = await supabase.storage.createBucket(PROOF_STORAGE_BUCKET, {
+      public: false,
+      fileSizeLimit: MAX_PROOF_FILE_BYTES,
+      allowedMimeTypes: ["image/png", "image/jpeg", "image/webp"],
+    });
+    if (createError && !createError.message.toLowerCase().includes("already exists")) {
+      throw new Error(`Unable to create proof storage bucket: ${createError.message}`);
+    }
+  }
+  return supabase;
+}
+
+function validateProofFile(file: File): { ext: string; mime: string } {
+  if (file.size <= 0 || file.size > MAX_PROOF_FILE_BYTES) {
+    throw new Error("Payment screenshot must be between 1 byte and 5 MB.");
+  }
+  const mime = file.type.toLowerCase();
+  const ext = ALLOWED_IMAGE_TYPES[mime];
+  if (!ext) {
+    throw new Error("Upload a valid PNG, JPG, or WEBP payment screenshot.");
+  }
+  return { ext, mime };
+}
+
+export async function savePaymentScreenshot(params: {
+  file: File;
+  registrationId: string;
+  merchantReferenceId: string;
+}): Promise<{ path: string; mime: string }> {
+  const { ext, mime } = validateProofFile(params.file);
+  const safeReg = params.registrationId.replace(/[^A-Za-z0-9_-]/g, "");
+  const safeRef = params.merchantReferenceId.replace(/[^A-Za-z0-9_-]/g, "");
+  const objectPath = `proofs/${safeReg}/${safeRef}-${Date.now()}.${ext}`;
+  const buffer = Buffer.from(await params.file.arrayBuffer());
+
+  if (getStorageMode() === "memory") {
+    getMemoryProofStore().set(objectPath, { buffer, mime });
+    return { path: objectPath, mime };
+  }
+
+  const supabase = await ensurePrivateProofBucket();
+  const { error } = await supabase.storage
+    .from(PROOF_STORAGE_BUCKET)
+    .upload(objectPath, buffer, { contentType: mime, upsert: true });
+
+  if (error) {
+    throw new Error(`Failed to upload payment screenshot: ${error.message}`);
+  }
+
+  return { path: objectPath, mime };
+}
+
+export async function readPaymentScreenshot(
+  objectPath: string
+): Promise<{ buffer: Buffer; mime: string } | null> {
+  const cleanPath = objectPath.trim();
+  if (!cleanPath || !cleanPath.startsWith("proofs/")) {
+    return null;
+  }
+
+  if (getStorageMode() === "memory") {
+    return getMemoryProofStore().get(cleanPath) ?? null;
+  }
+
+  const supabase = createSupabaseAdminClient();
+  const { data, error } = await supabase.storage
+    .from(PROOF_STORAGE_BUCKET)
+    .download(cleanPath);
+
+  if (error || !data) {
+    return null;
+  }
+
+  const buffer = Buffer.from(await data.arrayBuffer());
+  const ext = cleanPath.split(".").pop()?.toLowerCase();
+  const mime =
+    ext === "png"
+      ? "image/png"
+      : ext === "webp"
+      ? "image/webp"
+      : "image/jpeg";
+
+  return { buffer, mime };
 }

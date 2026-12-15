@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle2,
   Download,
+  ImageIcon,
   Loader2,
   QrCode,
   RefreshCw,
@@ -47,8 +48,10 @@ export function PaymentsConsole() {
   const [previewRows, setPreviewRows] = useState<ReconcilePreviewItem[] | null>(null);
   const [reconciling, setReconciling] = useState(false);
 
-  // Manual correction modal
+  // Manual correction modal & screenshot preview
   const [editingAttempt, setEditingAttempt] =
+    useState<PaymentAttemptWithParticipant | null>(null);
+  const [screenshotAttempt, setScreenshotAttempt] =
     useState<PaymentAttemptWithParticipant | null>(null);
   const [manualStatus, setManualStatus] = useState<PaymentStatus>("paid");
   const [manualTxnId, setManualTxnId] = useState("");
@@ -266,14 +269,20 @@ export function PaymentsConsole() {
         }),
       });
 
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as { error?: string; racePassGenerated?: boolean };
       if (!res.ok) {
         setError(data.error || "Manual update failed.");
         return;
       }
 
       setMessage(
-        `Updated ${editingAttempt.merchant_reference_id} to ${PAYMENT_STATUS_LABELS[manualStatus]} (logged in audit trail).`
+        manualStatus === "paid"
+          ? `Approved ${editingAttempt.merchant_reference_id} as Paid${
+              data.racePassGenerated
+                ? " and automatically generated the participant's Official Race Pass."
+                : "."
+            }`
+          : `Updated ${editingAttempt.merchant_reference_id} to ${PAYMENT_STATUS_LABELS[manualStatus]} (logged in audit trail).`
       );
       setEditingAttempt(null);
       await loadPayments();
@@ -691,6 +700,17 @@ export function PaymentsConsole() {
                             Runner UTR: {item.raw_metadata.submittedUtr}
                           </p>
                         )}
+                      {typeof item.raw_metadata?.paymentScreenshotPath === "string" &&
+                        item.raw_metadata.paymentScreenshotPath && (
+                          <button
+                            type="button"
+                            onClick={() => setScreenshotAttempt(item)}
+                            className="mt-1 inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 font-sans text-[10px] font-bold text-sky-900 hover:bg-sky-100"
+                          >
+                            <ImageIcon className="h-3 w-3" />
+                            View Screenshot
+                          </button>
+                        )}
                       <p className="text-slate-500">Order: {item.provider_order_id || "—"}</p>
                     </td>
                     <td className="px-4 py-3 text-slate-500">
@@ -698,25 +718,28 @@ export function PaymentsConsole() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-1.5">
-                        {typeof item.raw_metadata?.submittedUtr === "string" &&
-                          item.raw_metadata.submittedUtr &&
+                        {(typeof item.raw_metadata?.submittedUtr === "string" ||
+                          typeof item.raw_metadata?.paymentScreenshotPath === "string") &&
                           item.payment_status !== "paid" && (
                             <button
                               type="button"
                               onClick={() => {
-                                const utrVal = String(item.raw_metadata.submittedUtr);
+                                const utrVal =
+                                  typeof item.raw_metadata?.submittedUtr === "string"
+                                    ? item.raw_metadata.submittedUtr
+                                    : item.transaction_id || "";
                                 setEditingAttempt(item);
                                 setManualStatus("paid");
                                 setManualTxnId(utrVal);
                                 setManualOrderId(item.provider_order_id || "");
                                 setManualLink(item.payment_link || "");
                                 setManualReason(
-                                  `Verified ${formatInrFromPaise(item.amount)} UPI QR payment credit (UTR ${utrVal})`
+                                  `Approved UPI QR payment screenshot & UTR (${utrVal || item.merchant_reference_id})`
                                 );
                               }}
                               className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
                             >
-                              Verify UTR
+                              Approve &amp; Issue Pass
                             </button>
                           )}
                         <button
@@ -756,14 +779,14 @@ export function PaymentsConsole() {
         </div>
       </div>
 
-      {/* Manual Status Correction Modal */}
+      {/* Manual Status Correction & Approval Modal */}
       {editingAttempt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+          <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between border-b border-slate-100 pb-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
-                  Manual Payment Reconciliation
+                  Review Payment &amp; Issue Race Pass
                 </h2>
                 <p className="font-mono text-xs text-slate-500">
                   {editingAttempt.merchant_reference_id}
@@ -777,6 +800,24 @@ export function PaymentsConsole() {
                 <X className="h-5 w-5" />
               </button>
             </div>
+
+            {typeof editingAttempt.raw_metadata?.paymentScreenshotPath === "string" &&
+              editingAttempt.raw_metadata.paymentScreenshotPath && (
+                <div className="mt-4 rounded-xl border border-sky-200 bg-slate-50 p-3">
+                  <p className="mb-2 text-xs font-bold text-slate-800">
+                    Participant Uploaded Payment Screenshot (
+                    {formatInrFromPaise(editingAttempt.amount)})
+                  </p>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={`/api/admin/payment-screenshot?merchantRef=${encodeURIComponent(
+                      editingAttempt.merchant_reference_id
+                    )}`}
+                    alt={`Payment proof for ${editingAttempt.merchant_reference_id}`}
+                    className="mx-auto max-h-64 w-full rounded-lg border border-slate-200 bg-white object-contain"
+                  />
+                </div>
+              )}
 
             <form onSubmit={handleManualSubmit} className="mt-4 space-y-3.5 text-xs">
               <div>
@@ -862,10 +903,83 @@ export function PaymentsConsole() {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
                 >
                   {savingManual && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  Save Verified Update
+                  {manualStatus === "paid"
+                    ? "Approve & Auto-Generate Race Pass"
+                    : "Save Verified Update"}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Standalone Screenshot Lightbox Modal */}
+      {screenshotAttempt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4">
+          <div className="w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+              <div>
+                <p className="text-sm font-bold text-slate-900">
+                  Payment Screenshot • {screenshotAttempt.participant?.registration_id || ""}
+                </p>
+                <p className="font-mono text-[11px] text-slate-500">
+                  {screenshotAttempt.merchant_reference_id} •{" "}
+                  {formatInrFromPaise(screenshotAttempt.amount)}
+                  {typeof screenshotAttempt.raw_metadata?.submittedUtr === "string" &&
+                    ` • UTR: ${screenshotAttempt.raw_metadata.submittedUtr}`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setScreenshotAttempt(null)}
+                className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="bg-slate-100 p-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`/api/admin/payment-screenshot?merchantRef=${encodeURIComponent(
+                  screenshotAttempt.merchant_reference_id
+                )}`}
+                alt={`Payment screenshot for ${screenshotAttempt.merchant_reference_id}`}
+                className="mx-auto max-h-[70vh] w-full rounded-xl bg-white object-contain shadow-xs"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3 text-xs">
+              <button
+                type="button"
+                onClick={() => setScreenshotAttempt(null)}
+                className="rounded-xl border border-slate-300 px-4 py-2 font-semibold text-slate-700"
+              >
+                Close
+              </button>
+              {screenshotAttempt.payment_status !== "paid" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = screenshotAttempt;
+                    const utrVal =
+                      typeof target.raw_metadata?.submittedUtr === "string"
+                        ? target.raw_metadata.submittedUtr
+                        : target.transaction_id || "";
+                    setScreenshotAttempt(null);
+                    setEditingAttempt(target);
+                    setManualStatus("paid");
+                    setManualTxnId(utrVal);
+                    setManualOrderId(target.provider_order_id || "");
+                    setManualLink(target.payment_link || "");
+                    setManualReason(
+                      `Approved UPI payment screenshot & UTR (${utrVal || target.merchant_reference_id})`
+                    );
+                  }}
+                  className="rounded-xl bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700"
+                >
+                  Approve &amp; Issue Race Pass
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

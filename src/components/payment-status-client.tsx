@@ -504,19 +504,42 @@ export function PaymentStatusClient({
           ) : isQrMode ? (
             /* SCENARIO B (QR): PAYMENT PENDING (NO PASS GENERATED) */
             <div className="mt-5 space-y-4">
-              {statusData.paymentStatus === "processing" && statusData.submittedUtr && (
-                <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-                  <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-                  <div>
-                    <p className="font-bold">Payment Pending Verification</p>
-                    <p className="mt-0.5 text-xs">
-                      Submitted Reference:{" "}
-                      <strong className="font-mono">{statusData.submittedUtr}</strong>. Your
-                      Race Pass will unlock automatically once our team verifies the payment.
-                    </p>
+              {statusData.paymentStatus === "processing" &&
+                (statusData.submittedUtr || statusData.submittedScreenshot) && (
+                  <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+                    <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                    <div className="flex-1">
+                      <p className="font-bold">
+                        Payment Screenshot &amp; UTR Submitted — Awaiting Admin Approval
+                      </p>
+                      <p className="mt-0.5 text-xs">
+                        {statusData.submittedUtr && (
+                          <>
+                            Submitted Reference:{" "}
+                            <strong className="font-mono">{statusData.submittedUtr}</strong>.{" "}
+                          </>
+                        )}
+                        Once the admin approves your payment, your Official Race Pass will be
+                        generated automatically and appear right here.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const tokenParam = extractToken(statusData.statusUrl, initialToken);
+                          void fetchStatus({
+                            ref: statusData.registrationId,
+                            token: tokenParam || undefined,
+                            mobile: mobile || undefined,
+                          });
+                        }}
+                        className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-950 hover:bg-amber-100/60"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        Check Approval &amp; Load Race Pass
+                      </button>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
               <QrPaymentPanel
                 registration={statusData}

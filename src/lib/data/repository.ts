@@ -121,6 +121,10 @@ export function buildPublicStatusDto(
     typeof rawMeta.submittedAmountPaise === "number"
       ? rawMeta.submittedAmountPaise
       : null;
+  const submittedScreenshot = Boolean(
+    typeof rawMeta.paymentScreenshotPath === "string" &&
+      rawMeta.paymentScreenshotPath.trim()
+  );
   const cashfreeSession =
     rawMeta.gateway === "cashfree" &&
     typeof rawMeta.paymentSessionId === "string" &&
@@ -155,6 +159,7 @@ export function buildPublicStatusDto(
     submittedUtr,
     submittedAmountInr:
       submittedAmountPaise !== null ? Math.round(submittedAmountPaise / 100) : null,
+    submittedScreenshot,
     cashfreeSession,
     racePassGenerated: Boolean(
       rawMeta.racePassGenerated || participant.payment_status === "paid"
@@ -431,6 +436,8 @@ export async function submitQrPaymentUtr(params: {
   packageId: PackageType;
   paidAmountInr: number;
   utr: string;
+  paymentScreenshotPath?: string | null;
+  paymentScreenshotMime?: string | null;
 }): Promise<SanitizedPublicStatus> {
   await ensureRetentionPurged();
   const normalizedRegId = params.registrationId.trim().toUpperCase();
@@ -543,6 +550,13 @@ export async function submitQrPaymentUtr(params: {
       submittedUtr: cleanUtr,
       submittedAmountPaise: expectedPkg.amountPaise,
       submittedPackageId: participant.package,
+      ...(params.paymentScreenshotPath
+        ? {
+            paymentScreenshotPath: params.paymentScreenshotPath,
+            paymentScreenshotMime: params.paymentScreenshotMime ?? "image/jpeg",
+            paymentScreenshotUploadedAt: new Date().toISOString(),
+          }
+        : {}),
       submittedAt: new Date().toISOString(),
     },
   });

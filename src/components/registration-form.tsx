@@ -10,10 +10,13 @@ import {
   CheckCircle2,
   Copy,
   CreditCard,
+  Download,
+  FileText,
   Info,
   Loader2,
   MapPin,
   Phone,
+  RefreshCw,
   ShieldCheck,
   Shirt,
   Sparkles,
@@ -85,6 +88,7 @@ export function RegistrationForm({
   const [simulatingPayment, setSimulatingPayment] = useState(false);
   const [launchingCashfree, setLaunchingCashfree] = useState(false);
   const [cashfreeError, setCashfreeError] = useState<string | null>(null);
+  const [refreshingStep3, setRefreshingStep3] = useState(false);
 
   const steps = [
     { id: 1 as const, label: "1. Runner Details", sub: "Profile & distance" },
@@ -250,6 +254,35 @@ export function RegistrationForm({
       setServerError("Unable to process mock payment confirmation.");
     } finally {
       setSimulatingPayment(false);
+    }
+  };
+
+  const handleRefreshApproval = async () => {
+    if (!createdState) return;
+    setRefreshingStep3(true);
+    try {
+      const statusUrlObj = new URL(createdState.registration.statusUrl, window.location.origin);
+      const token = statusUrlObj.searchParams.get("token") || "";
+      const qs = new URLSearchParams({
+        ref: createdState.registration.registrationId,
+      });
+      if (token) {
+        qs.set("token", token);
+      } else {
+        qs.set("mobile", createdState.runnerSnapshot.mobile);
+      }
+      const res = await fetch(`/api/payment-status?${qs.toString()}`);
+      const data = (await res.json()) as { registration?: SanitizedPublicStatus };
+      if (res.ok && data.registration) {
+        setCreatedState({
+          ...createdState,
+          registration: data.registration,
+        });
+      }
+    } catch {
+      // Non-blocking refresh
+    } finally {
+      setRefreshingStep3(false);
     }
   };
 
@@ -967,15 +1000,92 @@ export function RegistrationForm({
 
           <div className="p-6 sm:p-8">
             {createdState.registration.paymentStatus === "processing" && (
-              <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
-                <strong>UTR Reference Submitted:</strong>{" "}
-                <span className="font-mono font-bold">
-                  {createdState.registration.submittedUtr || "Recorded"}
-                </span>
-                . Your pass will show <strong>Paid</strong> as soon as our team verifies the ₹
-                {PACKAGES[createdState.registration.packageId].amountInr} payment receipt.
+              <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
+                <p className="font-bold">
+                  Payment Screenshot &amp; UTR Submitted — Waiting for Admin Approval
+                </p>
+                <p className="mt-1">
+                  Submitted Reference:{" "}
+                  <span className="font-mono font-bold">
+                    {createdState.registration.submittedUtr || "Recorded"}
+                  </span>
+                  . Once our admin approves your ₹
+                  {PACKAGES[createdState.registration.packageId].amountInr} payment, your{" "}
+                  <strong>Official Race Pass</strong> will be generated automatically and unlock
+                  below.
+                </p>
+                <button
+                  type="button"
+                  disabled={refreshingStep3}
+                  onClick={() => void handleRefreshApproval()}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-950 hover:bg-amber-100/60 disabled:opacity-60"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${refreshingStep3 ? "animate-spin" : ""}`}
+                  />
+                  {refreshingStep3 ? "Checking Approval..." : "Check Approval & Load Race Pass"}
+                </button>
               </div>
             )}
+
+            {createdState.registration.paymentStatus === "paid" && (() => {
+              let tokenParam = "";
+              try {
+                tokenParam =
+                  new URL(createdState.registration.statusUrl).searchParams.get("token") || "";
+              } catch {
+                tokenParam = "";
+              }
+              const passQuery = (format: "png" | "pdf", download: boolean) => {
+                const qs = new URLSearchParams({
+                  ref: createdState.registration.registrationId,
+                  format,
+                });
+                if (tokenParam) qs.set("token", tokenParam);
+                else qs.set("mobile", createdState.runnerSnapshot.mobile);
+                if (download) qs.set("download", "1");
+                return `/api/race-pass?${qs.toString()}`;
+              };
+              return (
+                <div className="mb-6 space-y-4">
+                  <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#10B981]" />
+                    <div>
+                      <p className="font-bold">Payment Approved — Official Race Pass Generated!</p>
+                      <p className="mt-0.5">
+                        Your runner pass is ready below. You can download PNG or PDF anytime.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="overflow-hidden rounded-2xl border-2 border-[#0C2D48]/15 bg-slate-50 p-2.5 shadow-sm">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={passQuery("png", false)}
+                      alt={`Official Runner Pass for ${createdState.registration.registrationId}`}
+                      className="w-full rounded-xl bg-white object-contain"
+                    />
+                  </div>
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <a
+                      href={passQuery("png", true)}
+                      download={`TheStage1-Race-Pass-${createdState.registration.registrationId}.png`}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0C2D48] px-4 py-2.5 text-xs font-bold text-white hover:opacity-95"
+                    >
+                      <Download className="h-4 w-4 text-[#38BDF8]" />
+                      Download Race Pass (PNG)
+                    </a>
+                    <a
+                      href={passQuery("pdf", true)}
+                      download={`TheStage1-Race-Pass-${createdState.registration.registrationId}.pdf`}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF5722] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#e64a19]"
+                    >
+                      <FileText className="h-4 w-4" />
+                      Download Race Pass (PDF)
+                    </a>
+                  </div>
+                </div>
+              );
+            })()}
 
             <div className="grid gap-4 rounded-xl border border-sky-200 bg-[#E0F2FE]/55 p-5 sm:grid-cols-2">
               <div>

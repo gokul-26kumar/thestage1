@@ -273,23 +273,25 @@ export async function ensureRacePassPdf(params: {
 
 export async function triggerRacePassOnVerifiedPayment(
   registrationId: string
-): Promise<void> {
+): Promise<boolean> {
   try {
-    await ensureRacePassPng({
+    const res = await ensureRacePassPng({
       registrationId,
       isAdmin: true,
     });
+    return res.ok;
   } catch (err) {
     console.warn(
       `[TheStage1] Background Race Pass pre-generation skipped for ${registrationId}:`,
       err
     );
+    return false;
   }
 }
 
 export async function triggerRacePassForMerchantRef(
   merchantReferenceId: string
-): Promise<void> {
+): Promise<boolean> {
   try {
     if (getStorageMode() === "memory") {
       const store = (globalThis as typeof globalThis & {
@@ -305,9 +307,9 @@ export async function triggerRacePassForMerchantRef(
         ? store?.participants.find((p) => p.participant_id === attempt.participant_id)
         : null;
       if (participant?.registration_id) {
-        await triggerRacePassOnVerifiedPayment(participant.registration_id);
+        return await triggerRacePassOnVerifiedPayment(participant.registration_id);
       }
-      return;
+      return false;
     }
 
     const supabase = createSupabaseAdminClient();
@@ -317,7 +319,7 @@ export async function triggerRacePassForMerchantRef(
       .eq("merchant_reference_id", merchantReferenceId)
       .maybeSingle();
 
-    if (!attempt?.participant_id) return;
+    if (!attempt?.participant_id) return false;
     const { data: pRow } = await supabase
       .from("participants")
       .select("registration_id")
@@ -325,12 +327,14 @@ export async function triggerRacePassForMerchantRef(
       .maybeSingle();
 
     if (pRow?.registration_id) {
-      await triggerRacePassOnVerifiedPayment(String(pRow.registration_id));
+      return await triggerRacePassOnVerifiedPayment(String(pRow.registration_id));
     }
+    return false;
   } catch (err) {
     console.warn(
       `[TheStage1] Background Race Pass lookup failed for ${merchantReferenceId}:`,
       err
     );
+    return false;
   }
 }
