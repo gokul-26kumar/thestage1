@@ -13,6 +13,11 @@ export const EVENT_DETAILS = {
   officeAddress:
     "2nd Block, Bsnl Telephone Exchange Cum Customer Service Center, 154, 36th Cross Rd, RT Nagar, 5th Block, Jayanagar, Bengaluru, Karnataka 560041",
   inclusions: "T-Shirt • Bib • Refreshment Inclusive",
+  organiser: {
+    name: "Akshay Kumar",
+    email: "akshay.n.g31@gmail.com",
+    mobile: "8892678200",
+  },
 } as const;
 
 export const GENDERS = [
