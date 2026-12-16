@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import {
   applyVerifiedPaymentTransition,
   lookupPublicStatus,
@@ -12,6 +13,15 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteNavbar } from "@/components/site-navbar";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Payment & Race Pass Status | THE STAGE 1",
+  description:
+    "Verify your THE STAGE 1 marathon payment status and download your Official Runner Pass in PNG or PDF format.",
+  alternates: {
+    canonical: "/payment/status",
+  },
+};
 
 export default async function PaymentStatusPage({
   searchParams,

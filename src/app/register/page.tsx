@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { CheckCircle2 } from "lucide-react";
 import { RegisterPageTabs } from "@/components/register-page-tabs";
 import { SiteFooter } from "@/components/site-footer";
@@ -7,6 +8,15 @@ import { getRemainingCapacitySummary } from "@/lib/data/repository";
 import { getPhonePeMode } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Runner Registration & Status | THE STAGE 1",
+  description:
+    "Register online for THE STAGE 1 — Run For A Healthier Bengaluru (5 KM ₹799 or 10 KM ₹999) or verify your payment and download your Official Race Pass.",
+  alternates: {
+    canonical: "/register",
+  },
+};
 
 export default async function RegisterPage({
   searchParams,

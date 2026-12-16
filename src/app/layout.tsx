@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Anton, Archivo, JetBrains_Mono } from "next/font/google";
+import { WebMcpProvider } from "@/components/webmcp-provider";
 import "./globals.css";
 
 const anton = Anton({
@@ -24,9 +25,13 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://thestage1.com"),
   title: "THE STAGE 1 — Run For A Healthier Bengaluru | Marathon & Event Portal",
   description:
     "Official marathon registration and event experience by THE STAGE 1 at MES Ground, Bengaluru. Register for 5 KM or 10 KM — T-Shirt, Bib & Refreshments inclusive.",
+  alternates: {
+    canonical: "./",
+  },
 };
 
 export default function RootLayout({
@@ -40,6 +45,7 @@ export default function RootLayout({
       className={`${anton.variable} ${archivo.variable} ${jetbrainsMono.variable}`}
     >
       <body className="min-h-screen overflow-x-clip bg-white text-[#0C2D48] antialiased">
+        <WebMcpProvider />
         {children}
       </body>
     </html>

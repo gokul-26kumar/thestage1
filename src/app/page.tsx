@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -5,7 +6,9 @@ import {
   CalendarDays,
   CheckCircle2,
   HelpCircle,
+  Mail,
   MapPin,
+  Phone,
   Shirt,
   Ticket,
   Trophy,
@@ -19,9 +22,16 @@ import { RaceJourneyStrip } from "@/components/animations/race-journey-strip";
 import { CountdownTimer } from "@/components/countdown-timer";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNavbar } from "@/components/site-navbar";
+import { StructuredData } from "@/components/structured-data";
 import { EVENT_DETAILS, PACKAGES, type PackageType } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: "/",
+  },
+};
 
 const FAQS = [
   {
@@ -45,6 +55,7 @@ const FAQS = [
 export default function HomePage() {
   return (
     <div className="min-h-screen bg-[#FFFFFF] text-[#0C2D48]">
+      <StructuredData faqs={FAQS} />
       <SiteNavbar />
       <HorizonGlow />
 
@@ -311,6 +322,22 @@ export default function HomePage() {
                     <strong className="text-[#0C2D48]">Office:</strong>{" "}
                     {EVENT_DETAILS.officeAddress}
                   </span>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-3 text-xs">
+                  <a
+                    href={`mailto:${EVENT_DETAILS.organiser.email}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-[#E0F2FE]/35 px-3 py-1.5 font-semibold text-[#0C2D48] hover:border-[#38BDF8]"
+                  >
+                    <Mail className="h-3.5 w-3.5 text-[#38BDF8]" />
+                    {EVENT_DETAILS.organiser.email}
+                  </a>
+                  <a
+                    href={`tel:+91${EVENT_DETAILS.organiser.mobile}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-[#E0F2FE]/35 px-3 py-1.5 font-semibold text-[#0C2D48] hover:border-[#38BDF8]"
+                  >
+                    <Phone className="h-3.5 w-3.5 text-[#10B981]" />
+                    +91 {EVENT_DETAILS.organiser.mobile}
+                  </a>
                 </div>
               </div>
 

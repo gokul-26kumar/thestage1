@@ -1,9 +1,19 @@
+import type { Metadata } from "next";
 import { CalendarDays, MapPin, ShieldCheck } from "lucide-react";
 import { GlitchLines } from "@/components/animations/glitch-reveal";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNavbar } from "@/components/site-navbar";
 import { VenueInteractive } from "@/components/venue-interactive";
 import { EVENT_DETAILS } from "@/lib/constants";
+
+export const metadata: Metadata = {
+  title: "Interactive Venue Guide | THE STAGE 1 — MES Ground, Bengaluru",
+  description:
+    "Explore MES Ground, Bengaluru zones, wave start schedule, bib collection, hydration stations, and route map for Run For A Healthier Bengaluru.",
+  alternates: {
+    canonical: "/venue",
+  },
+};
 
 export default function VenuePage() {
   return (

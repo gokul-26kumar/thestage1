@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -17,6 +18,15 @@ import { GlitchLines } from "@/components/animations/glitch-reveal";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNavbar } from "@/components/site-navbar";
 import { EVENT_DETAILS } from "@/lib/constants";
+
+export const metadata: Metadata = {
+  title: "About Us | THE STAGE 1",
+  description:
+    "About THE STAGE 1 event management company in Bengaluru — our vision, mission, core pillars, and organizer contact details.",
+  alternates: {
+    canonical: "/about",
+  },
+};
 
 export default function AboutPage() {
   return (
