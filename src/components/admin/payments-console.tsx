@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle2,
+  CreditCard,
   Download,
   ImageIcon,
   Loader2,
   QrCode,
   RefreshCw,
   Search,
+  Ticket,
   Trash2,
   Upload,
   Wrench,
@@ -32,7 +34,13 @@ interface ReconcilePreviewItem {
   reason: string;
 }
 
-export function PaymentsConsole() {
+export function PaymentsConsole({
+  paymentMode = "cashfree",
+  cashfreeEnv = null,
+}: {
+  paymentMode?: string;
+  cashfreeEnv?: "SANDBOX" | "PRODUCTION" | null;
+}) {
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [items, setItems] = useState<PaymentAttemptWithParticipant[]>([]);
@@ -241,10 +249,10 @@ export function PaymentsConsole() {
     });
     const data = (await res.json()) as { error?: string };
     if (!res.ok) {
-      setError(data.error || "Unable to verify status with PhonePe API.");
+      setError(data.error || "Unable to verify live gateway payment status.");
       return;
     }
-    setMessage(`Synced latest PhonePe status for ${merchantReferenceId}.`);
+    setMessage(`Synced latest live gateway status for ${merchantReferenceId}.`);
     await loadPayments();
   };
 
@@ -291,8 +299,34 @@ export function PaymentsConsole() {
     }
   };
 
+  const isQrActive = paymentMode === "qr";
+  const isBulkActive = paymentMode === "bulk";
+
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/60 px-4 py-3 text-xs text-indigo-950">
+        <div className="flex items-center gap-2 font-bold">
+          <CreditCard className="h-4 w-4 text-indigo-600" />
+          <span>
+            Active Checkout Gateway:{" "}
+            {paymentMode === "cashfree"
+              ? `Cashfree ${cashfreeEnv === "PRODUCTION" ? "Production" : "Sandbox"} (Auto Checkout & Auto Race Pass)`
+              : paymentMode === "payu"
+              ? "PayU Payment Links"
+              : paymentMode === "qr"
+              ? "UPI QR Code + Payment Screenshot Verification"
+              : paymentMode === "api"
+              ? "PhonePe Payment Gateway"
+              : paymentMode === "bulk"
+              ? "PhonePe Bulk Payment Links"
+              : "Mock / Staging"}
+          </span>
+        </div>
+        <span className="text-[11px] font-medium text-indigo-800">
+          Use <strong>Sync Gateway</strong> on any pending order to pull the latest status &amp; issue a Race Pass.
+        </span>
+      </div>
+
       {message && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900">
           <CheckCircle2 className="h-4 w-4 text-emerald-600" />
@@ -305,6 +339,18 @@ export function PaymentsConsole() {
         </div>
       )}
 
+      {/* Backup QR & Bulk CSV Tools (Expanded when QR or Bulk mode is active) */}
+      <details
+        open={isQrActive || isBulkActive}
+        className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+      >
+        <summary className="cursor-pointer list-none text-xs font-bold text-slate-800">
+          Backup UPI QR Settings &amp; Bulk CSV Reconciliation Tools{" "}
+          <span className="font-normal text-slate-500">
+            (click to {isQrActive || isBulkActive ? "collapse" : "expand"})
+          </span>
+        </summary>
+        <div className="mt-4 space-y-6">
       {/* QR Code Payment Settings (5K ₹799 & 10K ₹999) */}
       <form
         onSubmit={handleSaveQrSettings}
@@ -606,6 +652,8 @@ export function PaymentsConsole() {
           )}
         </div>
       </div>
+        </div>
+      </details>
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -651,7 +699,7 @@ export function PaymentsConsole() {
                 <th className="px-4 py-3 font-semibold">Participant</th>
                 <th className="px-4 py-3 font-semibold">Amount</th>
                 <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold">PhonePe Txn / Order ID</th>
+                <th className="px-4 py-3 font-semibold">Gateway Txn / Order ID</th>
                 <th className="px-4 py-3 font-semibold">Updated</th>
                 <th className="px-4 py-3 text-right font-semibold">Actions</th>
               </tr>
@@ -742,13 +790,27 @@ export function PaymentsConsole() {
                               Approve &amp; Issue Pass
                             </button>
                           )}
+                        {item.payment_status === "paid" && item.participant?.registration_id && (
+                          <a
+                            href={`/api/race-pass?ref=${encodeURIComponent(
+                              item.participant.registration_id
+                            )}&format=png`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                            title="View generated Official Race Pass"
+                          >
+                            <Ticket className="h-3 w-3" />
+                            Race Pass
+                          </a>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleVerifyStatusApi(item.merchant_reference_id)}
                           className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
-                          title="Verify via PhonePe Status API"
+                          title="Verify live payment status from Cashfree / Gateway API"
                         >
-                          Verify API
+                          Sync Gateway
                         </button>
                         <button
                           type="button"
@@ -837,7 +899,7 @@ export function PaymentsConsole() {
 
               <div>
                 <label className="block font-semibold text-slate-700">
-                  Verified PhonePe Transaction ID{" "}
+                  Verified Gateway / UPI Transaction ID{" "}
                   {manualStatus === "paid" ? "(Required for Paid)" : "(Optional)"}
                 </label>
                 <input
@@ -845,7 +907,7 @@ export function PaymentsConsole() {
                   value={manualTxnId}
                   onChange={(e) => setManualTxnId(e.target.value)}
                   required={manualStatus === "paid"}
-                  placeholder="e.g. T2612081234567890"
+                  placeholder="e.g. Cashfree Payment ID or 12-digit UTR"
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-mono"
                 />
               </div>
@@ -884,7 +946,7 @@ export function PaymentsConsole() {
                   required
                   value={manualReason}
                   onChange={(e) => setManualReason(e.target.value)}
-                  placeholder="Verified settlement in PhonePe merchant dashboard..."
+                  placeholder="Verified settlement in Cashfree / merchant dashboard..."
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2"
                 />
               </div>

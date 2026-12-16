@@ -5,8 +5,13 @@ import Link from "next/link";
 import {
   CheckCircle2,
   Clock,
+  CreditCard,
+  Download,
+  ImageIcon,
   Loader2,
   RefreshCw,
+  Ticket,
+  X,
   XCircle,
 } from "lucide-react";
 import { formatInrFromPaise, PACKAGES } from "@/lib/constants";
@@ -22,6 +27,24 @@ interface DashboardSnapshot {
   auditLogs: AdminAuditLogRecord[];
   pendingVerifications: PaymentAttemptWithParticipant[];
   recentPayments: PaymentAttemptWithParticipant[];
+  paymentMode?: string;
+  cashfreeEnv?: "SANDBOX" | "PRODUCTION" | null;
+}
+
+function formatGatewayBadge(
+  paymentMode?: string,
+  cashfreeEnv?: "SANDBOX" | "PRODUCTION" | null
+): string {
+  if (paymentMode === "cashfree") {
+    return cashfreeEnv === "PRODUCTION"
+      ? "Cashfree Production (Auto Checkout & Auto Race Pass)"
+      : "Cashfree Sandbox";
+  }
+  if (paymentMode === "payu") return "PayU Production (Payment Links)";
+  if (paymentMode === "qr") return "UPI QR + Screenshot Approval";
+  if (paymentMode === "api") return "PhonePe Payment Gateway";
+  if (paymentMode === "bulk") return "PhonePe Bulk Payment Links";
+  return "Mock / Staging Mode";
 }
 
 export function DashboardOverviewClient({
@@ -34,6 +57,9 @@ export function DashboardOverviewClient({
   const [actingRef, setActingRef] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [previewProof, setPreviewProof] = useState<PaymentAttemptWithParticipant | null>(
+    null
+  );
 
   const refreshDashboard = useCallback(async (quiet = false) => {
     if (!quiet) setRefreshing(true);
@@ -89,7 +115,7 @@ export function DashboardOverviewClient({
               : `Rejected unverified UTR (${utr || "none"}) from Dashboard`,
         }),
       });
-      const json = (await res.json()) as { error?: string };
+      const json = (await res.json()) as { error?: string; racePassGenerated?: boolean };
       if (!res.ok) {
         setError(json.error || "Unable to update payment status.");
         return;
@@ -97,7 +123,9 @@ export function DashboardOverviewClient({
 
       setFeedback(
         decision === "paid"
-          ? `Approved ${item.participant?.registration_id || item.merchant_reference_id} (${formatInrFromPaise(item.amount)}) as Paid.`
+          ? `Approved ${item.participant?.registration_id || item.merchant_reference_id} (${formatInrFromPaise(item.amount)}) as Paid${
+              json.racePassGenerated ? " and generated Official Race Pass." : "."
+            }`
           : `Marked ${item.participant?.registration_id || item.merchant_reference_id} as Failed.`
       );
       await refreshDashboard(true);
@@ -108,7 +136,14 @@ export function DashboardOverviewClient({
     }
   };
 
-  const { kpis, pendingVerifications, recentPayments, auditLogs } = data;
+  const {
+    kpis,
+    pendingVerifications,
+    recentPayments,
+    auditLogs,
+    paymentMode,
+    cashfreeEnv,
+  } = data;
 
   const cards = [
     {
@@ -148,11 +183,17 @@ export function DashboardOverviewClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="inline-flex items-center gap-2 text-xs font-medium text-slate-500">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" />
-          Live sync active (auto-refreshes every 10s when payment confirmations arrive)
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-800">
+            <CreditCard className="h-3.5 w-3.5" />
+            Gateway: {formatGatewayBadge(paymentMode, cashfreeEnv)}
+          </span>
+          <p className="inline-flex items-center gap-2 text-xs font-medium text-slate-500">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            Live sync active (auto-refreshes every 10s)
+          </p>
+        </div>
         <button
           type="button"
           onClick={() => void refreshDashboard(false)}
@@ -210,8 +251,9 @@ export function DashboardOverviewClient({
 
         {pendingVerifications.length === 0 ? (
           <p className="rounded-xl border border-amber-200/70 bg-white px-4 py-4 text-center text-xs text-slate-500">
-            No UTR payment submissions waiting for review right now. New runner submissions
-            will appear here automatically.
+            {paymentMode === "cashfree"
+              ? "No manual payment proofs waiting for review. Live Cashfree Production payments verify and issue Race Passes automatically."
+              : "No UTR / screenshot payment submissions waiting for review right now. New runner submissions will appear here automatically."}
           </p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-amber-200 bg-white">
@@ -221,7 +263,7 @@ export function DashboardOverviewClient({
                   <th className="px-4 py-2.5 font-semibold">Reg ID</th>
                   <th className="px-4 py-2.5 font-semibold">Participant</th>
                   <th className="px-4 py-2.5 font-semibold">Package & Fee</th>
-                  <th className="px-4 py-2.5 font-semibold">Submitted UTR</th>
+                  <th className="px-4 py-2.5 font-semibold">Submitted UTR / Proof</th>
                   <th className="px-4 py-2.5 font-semibold">Submitted At</th>
                   <th className="px-4 py-2.5 text-right font-semibold">Action</th>
                 </tr>
@@ -232,6 +274,9 @@ export function DashboardOverviewClient({
                     typeof item.raw_metadata?.submittedUtr === "string"
                       ? item.raw_metadata.submittedUtr
                       : "—";
+                  const hasShot =
+                    typeof item.raw_metadata?.paymentScreenshotPath === "string" &&
+                    Boolean(item.raw_metadata.paymentScreenshotPath);
                   const busy = actingRef === item.merchant_reference_id;
                   return (
                     <tr key={item.payment_id} className="hover:bg-amber-50/30">
@@ -251,8 +296,18 @@ export function DashboardOverviewClient({
                           ? `${PACKAGES[item.participant.package].label} (${formatInrFromPaise(item.amount)})`
                           : formatInrFromPaise(item.amount)}
                       </td>
-                      <td className="px-4 py-3 font-mono font-bold text-indigo-700">
-                        {utrVal}
+                      <td className="px-4 py-3">
+                        <p className="font-mono font-bold text-indigo-700">{utrVal}</p>
+                        {hasShot && (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewProof(item)}
+                            className="mt-1 inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-900 hover:bg-sky-100"
+                          >
+                            <ImageIcon className="h-3 w-3" />
+                            View Screenshot
+                          </button>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-slate-500">
                         {new Date(item.updated_at).toLocaleString("en-IN")}
@@ -270,7 +325,7 @@ export function DashboardOverviewClient({
                             ) : (
                               <CheckCircle2 className="h-3 w-3" />
                             )}
-                            Approve Paid
+                            Approve &amp; Issue Pass
                           </button>
                           <button
                             type="button"
@@ -316,8 +371,9 @@ export function DashboardOverviewClient({
                     <th className="py-2 pr-3 font-semibold">Reg ID</th>
                     <th className="py-2 pr-3 font-semibold">Name</th>
                     <th className="py-2 pr-3 font-semibold">Package</th>
-                    <th className="py-2 pr-3 font-semibold">UTR / Txn</th>
+                    <th className="py-2 pr-3 font-semibold">Txn / UTR</th>
                     <th className="py-2 pr-3 font-semibold">Status</th>
+                    <th className="py-2 pr-3 text-right font-semibold">Race Pass</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -327,10 +383,11 @@ export function DashboardOverviewClient({
                       (typeof item.raw_metadata?.submittedUtr === "string"
                         ? item.raw_metadata.submittedUtr
                         : "—");
+                    const regId = item.participant?.registration_id;
                     return (
                       <tr key={item.payment_id}>
                         <td className="py-2.5 pr-3 font-mono font-semibold text-slate-800">
-                          {item.participant?.registration_id ?? item.merchant_reference_id}
+                          {regId ?? item.merchant_reference_id}
                         </td>
                         <td className="py-2.5 pr-3 text-slate-800">
                           {item.participant?.full_name ?? "—"}
@@ -345,6 +402,23 @@ export function DashboardOverviewClient({
                         </td>
                         <td className="py-2.5 pr-3">
                           <StatusBadge status={item.payment_status} />
+                        </td>
+                        <td className="py-2.5 pr-3 text-right">
+                          {item.payment_status === "paid" && regId ? (
+                            <a
+                              href={`/api/race-pass?ref=${encodeURIComponent(
+                                regId
+                              )}&format=png`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                            >
+                              <Ticket className="h-3 w-3" />
+                              View Pass
+                            </a>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">Pending</span>
+                          )}
                         </td>
                       </tr>
                     );
@@ -387,6 +461,62 @@ export function DashboardOverviewClient({
           )}
         </section>
       </div>
+      {previewProof && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4">
+          <div className="w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+              <div>
+                <p className="text-sm font-bold text-slate-900">
+                  Payment Screenshot • {previewProof.participant?.registration_id || ""}
+                </p>
+                <p className="font-mono text-[11px] text-slate-500">
+                  {previewProof.merchant_reference_id} • {formatInrFromPaise(previewProof.amount)}
+                  {typeof previewProof.raw_metadata?.submittedUtr === "string" &&
+                    ` • UTR: ${previewProof.raw_metadata.submittedUtr}`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewProof(null)}
+                className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="bg-slate-100 p-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`/api/admin/payment-screenshot?merchantRef=${encodeURIComponent(
+                  previewProof.merchant_reference_id
+                )}`}
+                alt={`Payment screenshot for ${previewProof.merchant_reference_id}`}
+                className="mx-auto max-h-[70vh] w-full rounded-xl bg-white object-contain"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3 text-xs">
+              <button
+                type="button"
+                onClick={() => setPreviewProof(null)}
+                className="rounded-xl border border-slate-300 px-4 py-2 font-semibold text-slate-700"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = previewProof;
+                  setPreviewProof(null);
+                  void handleQuickDecision(target, "paid");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Approve &amp; Issue Race Pass
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

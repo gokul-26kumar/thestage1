@@ -4,6 +4,7 @@ import {
   listPaymentAttempts,
   listRecentAuditLogs,
 } from "@/lib/data/repository";
+import { getCashfreeCredentials, getPhonePeMode } from "@/lib/env";
 import { requireAdminSession } from "@/lib/security/admin-guard";
 
 export async function GET() {
@@ -24,6 +25,8 @@ export async function GET() {
       auditLogs,
       pendingVerifications,
       recentPayments,
+      paymentMode: getPhonePeMode(),
+      cashfreeEnv: getCashfreeCredentials()?.env ?? null,
     });
   } catch (err) {
     return NextResponse.json(

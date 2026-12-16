@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Download, Eye, Loader2, Search, X } from "lucide-react";
+import { Download, Eye, FileText, ImageIcon, Loader2, Search, Ticket, X } from "lucide-react";
 import {
   formatInrFromPaise,
   PACKAGES,
@@ -437,10 +437,72 @@ export function ParticipantsConsole() {
                               Updated: {new Date(a.updated_at).toLocaleString("en-IN")}
                             </span>
                           </div>
+                          {typeof a.raw_metadata?.paymentScreenshotPath === "string" &&
+                            a.raw_metadata.paymentScreenshotPath && (
+                              <div className="mt-2">
+                                <a
+                                  href={`/api/admin/payment-screenshot?merchantRef=${encodeURIComponent(
+                                    a.merchant_reference_id
+                                  )}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-900 hover:bg-sky-100"
+                                >
+                                  <ImageIcon className="h-3 w-3" />
+                                  Open Uploaded Payment Screenshot
+                                </a>
+                              </div>
+                            )}
                         </div>
                       ))}
                     </div>
                   </div>
+
+                  {selectedDetail.participant.payment_status === "paid" && (
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Ticket className="h-4 w-4 text-emerald-700" />
+                          <h3 className="font-bold text-emerald-950">
+                            Official Runner Race Pass
+                          </h3>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <a
+                            href={`/api/race-pass?ref=${encodeURIComponent(
+                              selectedDetail.participant.registration_id
+                            )}&format=png`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 hover:bg-slate-50"
+                          >
+                            <Eye className="h-3 w-3" />
+                            View Pass
+                          </a>
+                          <a
+                            href={`/api/race-pass?ref=${encodeURIComponent(
+                              selectedDetail.participant.registration_id
+                            )}&format=png&download=1`}
+                            download={`TheStage1-Race-Pass-${selectedDetail.participant.registration_id}.png`}
+                            className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:opacity-95"
+                          >
+                            <Download className="h-3 w-3" />
+                            PNG
+                          </a>
+                          <a
+                            href={`/api/race-pass?ref=${encodeURIComponent(
+                              selectedDetail.participant.registration_id
+                            )}&format=pdf&download=1`}
+                            download={`TheStage1-Race-Pass-${selectedDetail.participant.registration_id}.pdf`}
+                            className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-700"
+                          >
+                            <FileText className="h-3 w-3" />
+                            PDF
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )
             )}

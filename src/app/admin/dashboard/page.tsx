@@ -6,7 +6,7 @@ import {
   listPaymentAttempts,
   listRecentAuditLogs,
 } from "@/lib/data/repository";
-import { getStorageMode } from "@/lib/env";
+import { getCashfreeCredentials, getPhonePeMode, getStorageMode } from "@/lib/env";
 import { requireAdminSession } from "@/lib/security/admin-guard";
 
 export const dynamic = "force-dynamic";
@@ -24,11 +24,14 @@ export default async function AdminDashboardPage() {
     listPaymentAttempts({ status: "all", limit: 10 }),
   ]);
 
+  const paymentMode = getPhonePeMode();
+  const cashfreeEnv = getCashfreeCredentials()?.env ?? null;
+
   return (
     <AdminShell
       adminEmail={admin.email}
       title="Dashboard Overview"
-      subtitle="Live registration capacity, submitted QR payment confirmations, verified revenue, and February 20, 2027 retention."
+      subtitle="Live registration capacity, Cashfree Production payments, Race Pass issuance, verified revenue, and February 20, 2027 retention."
     >
       {getStorageMode() === "memory" && (
         <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
@@ -46,6 +49,8 @@ export default async function AdminDashboardPage() {
           auditLogs,
           pendingVerifications,
           recentPayments,
+          paymentMode,
+          cashfreeEnv,
         }}
       />
     </AdminShell>
