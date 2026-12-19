@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Anton, Archivo, JetBrains_Mono } from "next/font/google";
 import { WebMcpProvider } from "@/components/webmcp-provider";
+import { WEBMCP_EARLY_BOOTSTRAP_SCRIPT } from "@/lib/webmcp/tools";
 import "./globals.css";
 
 const anton = Anton({
@@ -44,6 +45,12 @@ export default function RootLayout({
       lang="en"
       className={`${anton.variable} ${archivo.variable} ${jetbrainsMono.variable}`}
     >
+      <head>
+        <script
+          id="thestage1-webmcp-bootstrap"
+          dangerouslySetInnerHTML={{ __html: WEBMCP_EARLY_BOOTSTRAP_SCRIPT }}
+        />
+      </head>
       <body className="min-h-screen overflow-x-clip bg-white text-[#0C2D48] antialiased">
         <WebMcpProvider />
         {children}

@@ -366,6 +366,8 @@ export function RegistrationForm({
       {step === 1 && (
         <form
           onSubmit={handleSubmit(onSubmit)}
+          toolname="register_marathon_participant"
+          tooldescription="Register a participant for THE STAGE 1 Bengaluru Marathon (5 KM INR 799 or 10 KM INR 999) and proceed to payment."
           className="grid gap-6 lg:grid-cols-12 lg:items-start"
           noValidate
         >

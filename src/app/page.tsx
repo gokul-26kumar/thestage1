@@ -25,8 +25,6 @@ import { SiteNavbar } from "@/components/site-navbar";
 import { StructuredData } from "@/components/structured-data";
 import { EVENT_DETAILS, PACKAGES, type PackageType } from "@/lib/constants";
 
-export const dynamic = "force-dynamic";
-
 export const metadata: Metadata = {
   alternates: {
     canonical: "/",
@@ -385,10 +383,81 @@ export default function HomePage() {
           </div>
 
           <div className="rounded-3xl border border-sky-100 bg-[#FFFFFF] p-6 shadow-xs sm:p-8">
+            <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+              <div className="max-w-xl">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E0F2FE] px-3 py-1 text-xs font-bold text-[#0C2D48]">
+                  <Ticket className="h-3.5 w-3.5 text-[#FF5722]" />
+                  Already Registered?
+                </span>
+                <h2 className="font-display mt-2 text-2xl uppercase text-[#0C2D48]">
+                  Check Payment &amp; Download Race Pass
+                </h2>
+                <p className="mt-1.5 text-sm text-[#475569]">
+                  Enter your Registration ID and registered 10-digit mobile number to view your
+                  payment confirmation or download your Official Runner Pass (PNG / PDF).
+                </p>
+              </div>
+
+              <form
+                action="/payment/status"
+                method="GET"
+                toolname="check_registration_status"
+                tooldescription="Look up THE STAGE 1 Bengaluru Marathon registration, payment verification status, and Official Race Pass download link using Registration ID and 10-digit mobile number."
+                className="grid w-full gap-3 sm:grid-cols-3 lg:max-w-xl"
+              >
+                <div>
+                  <label
+                    htmlFor="home-ref"
+                    className="block text-[11px] font-bold uppercase tracking-wider text-[#475569]"
+                  >
+                    Registration ID
+                  </label>
+                  <input
+                    id="home-ref"
+                    name="ref"
+                    type="text"
+                    required
+                    placeholder="TS1-AB12CD"
+                    toolparamdescription="Participant Registration ID in TS1-XXXXXX format"
+                    className="mt-1 w-full rounded-xl border border-sky-200 bg-white px-3 py-2.5 font-mono text-xs uppercase text-[#0C2D48] outline-none focus:border-[#38BDF8]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="home-mobile"
+                    className="block text-[11px] font-bold uppercase tracking-wider text-[#475569]"
+                  >
+                    Mobile Number
+                  </label>
+                  <input
+                    id="home-mobile"
+                    name="mobile"
+                    type="tel"
+                    inputMode="numeric"
+                    required
+                    placeholder="9876543210"
+                    toolparamdescription="Registered 10-digit Indian mobile number"
+                    className="mt-1 w-full rounded-xl border border-sky-200 bg-white px-3 py-2.5 text-xs text-[#0C2D48] outline-none focus:border-[#38BDF8]"
+                  />
+                </div>
+                <div className="flex items-end">
+                  <button
+                    type="submit"
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0C2D48] px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#144266]"
+                  >
+                    Check Pass
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div className="rounded-3xl border border-sky-100 bg-[#FFFFFF] p-6 shadow-xs sm:p-8">
             <div className="flex items-center gap-2">
               <HelpCircle className="h-5 w-5 text-[#38BDF8]" />
               <h2 className="font-display text-2xl uppercase text-[#0C2D48]">
-                Marathon Race Details & FAQs
+                Marathon Race Details &amp; FAQs
               </h2>
             </div>
             <div className="mt-5 grid gap-4 md:grid-cols-2">

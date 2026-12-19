@@ -36,6 +36,7 @@ export function PaymentStatusClient({
   initialStatus,
   initialQrPayment = null,
   initialRef,
+  initialMobile = "",
   initialToken,
   isQrMode = false,
   isCashfreeMode = false,
@@ -46,6 +47,7 @@ export function PaymentStatusClient({
   initialStatus: SanitizedPublicStatus | null;
   initialQrPayment?: QrPackagePaymentInfo | null;
   initialRef: string;
+  initialMobile?: string;
   initialToken: string;
   isQrMode?: boolean;
   isCashfreeMode?: boolean;
@@ -60,7 +62,7 @@ export function PaymentStatusClient({
     initialQrPayment
   );
   const [registrationId, setRegistrationId] = useState(initialRef);
-  const [mobile, setMobile] = useState("");
+  const [mobile, setMobile] = useState(initialMobile);
   const [loading, setLoading] = useState(false);
   const [simLoading, setSimLoading] = useState(false);
   const [cfLoading, setCfLoading] = useState(false);
@@ -215,6 +217,8 @@ export function PaymentStatusClient({
     <div className="space-y-6">
       <form
         onSubmit={handleLookupSubmit}
+        toolname="lookup_race_pass"
+        tooldescription="Verify marathon payment status and retrieve Official Race Pass (PNG or PDF) using Registration ID and 10-digit mobile number."
         className="rounded-2xl border border-sky-200 bg-white p-6 shadow-sm"
       >
         <h2 className="text-base font-bold text-[#0C2D48]">
@@ -232,10 +236,12 @@ export function PaymentStatusClient({
             </label>
             <input
               id="refInput"
+              name="ref"
               type="text"
               value={registrationId}
               onChange={(e) => setRegistrationId(e.target.value.toUpperCase())}
               placeholder="TS1-AB12CD"
+              toolparamdescription="Participant Registration ID in TS1-XXXXXX format"
               required
               className="mt-1 w-full rounded-xl border border-sky-200 px-3.5 py-2.5 font-mono text-sm uppercase text-[#0C2D48] outline-none focus:border-[#38BDF8] focus:ring-2 focus:ring-[#38BDF8]/30"
             />
@@ -246,11 +252,13 @@ export function PaymentStatusClient({
             </label>
             <input
               id="mobileInput"
+              name="mobile"
               type="tel"
               inputMode="numeric"
               value={mobile}
               onChange={(e) => setMobile(e.target.value)}
               placeholder="9876543210"
+              toolparamdescription="Registered 10-digit Indian mobile number"
               required={!initialToken}
               className="mt-1 w-full rounded-xl border border-sky-200 px-3.5 py-2.5 text-sm text-[#0C2D48] outline-none focus:border-[#38BDF8] focus:ring-2 focus:ring-[#38BDF8]/30"
             />

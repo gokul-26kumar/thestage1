@@ -9,6 +9,10 @@ import { verifyPhonePeTransactionStatus } from "@/lib/phonepe/client";
 import { getQrPaymentConfig, resolveQrPaymentForPackage } from "@/lib/qr-payment";
 import { triggerRacePassOnVerifiedPayment } from "@/lib/race-pass/service";
 import { verifyStatusToken } from "@/lib/security/status-token";
+import {
+  INDIAN_PHONE_REGEX,
+  normalizeIndianPhone,
+} from "@/lib/validation/registration";
 import { PaymentStatusClient } from "@/components/payment-status-client";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNavbar } from "@/components/site-navbar";
@@ -27,17 +31,22 @@ export const metadata: Metadata = {
 export default async function PaymentStatusPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ref?: string; token?: string }>;
+  searchParams: Promise<{ ref?: string; token?: string; mobile?: string }>;
 }) {
   const params = await searchParams;
   const ref = (params.ref || "").trim().toUpperCase();
   const token = (params.token || "").trim();
+  const rawMobile = (params.mobile || "").trim();
+  const cleanMobile = rawMobile ? normalizeIndianPhone(rawMobile) : "";
+  const validMobile = Boolean(cleanMobile && INDIAN_PHONE_REGEX.test(cleanMobile));
+  const validToken = Boolean(ref && token && verifyStatusToken(ref, token));
 
   let initialStatus = null;
-  if (ref && token && verifyStatusToken(ref, token)) {
+  if (ref && (validToken || validMobile)) {
     initialStatus = await lookupPublicStatus({
       registrationId: ref,
-      validToken: true,
+      mobile: validMobile ? cleanMobile : undefined,
+      validToken,
     });
 
     if (
@@ -68,7 +77,8 @@ export default async function PaymentStatusPage({
         });
         initialStatus = await lookupPublicStatus({
           registrationId: ref,
-          validToken: true,
+          mobile: validMobile ? cleanMobile : undefined,
+          validToken,
         });
       }
     }
@@ -85,7 +95,8 @@ export default async function PaymentStatusPage({
         });
         initialStatus = await lookupPublicStatus({
           registrationId: ref,
-          validToken: true,
+          mobile: validMobile ? cleanMobile : undefined,
+          validToken,
         });
       } catch {
         // Non-fatal fallback
@@ -127,6 +138,7 @@ export default async function PaymentStatusPage({
             initialStatus={initialStatus}
             initialQrPayment={initialQrPayment}
             initialRef={ref}
+            initialMobile={cleanMobile}
             initialToken={token}
             isQrMode={phonePeMode === "qr"}
             isCashfreeMode={phonePeMode === "cashfree"}
