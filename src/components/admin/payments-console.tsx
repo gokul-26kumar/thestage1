@@ -10,9 +10,11 @@ import {
   QrCode,
   RefreshCw,
   Search,
+  Send,
   Ticket,
   Trash2,
   Upload,
+  UserPlus,
   Wrench,
   X,
 } from "lucide-react";
@@ -24,6 +26,11 @@ import {
 } from "@/lib/constants";
 import type { PaymentAttemptWithParticipant, QrPaymentConfig } from "@/lib/types";
 import { StatusBadge } from "@/components/status-badge";
+import { CashParticipantModal } from "./cash-participant-modal";
+import {
+  SharePaymentLinkModal,
+  type ShareLinkTarget,
+} from "./share-payment-link-modal";
 
 interface ReconcilePreviewItem {
   merchantReferenceId: string;
@@ -67,6 +74,8 @@ export function PaymentsConsole({
   const [manualLink, setManualLink] = useState("");
   const [manualReason, setManualReason] = useState("");
   const [savingManual, setSavingManual] = useState(false);
+  const [showCashModal, setShowCashModal] = useState(false);
+  const [shareTarget, setShareTarget] = useState<ShareLinkTarget | null>(null);
 
   // Dual-package QR payment settings state
   const [qrConfig, setQrConfig] = useState<QrPaymentConfig | null>(null);
@@ -687,6 +696,14 @@ export function PaymentsConsole({
           <RefreshCw className="h-3.5 w-3.5" />
           Refresh
         </button>
+        <button
+          type="button"
+          onClick={() => setShowCashModal(true)}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-orange-500 px-3.5 py-2 text-xs font-bold text-white hover:opacity-95"
+        >
+          <UserPlus className="h-3.5 w-3.5" />
+          Add Cash Payment
+        </button>
       </div>
 
       {/* Payment Attempts Table */}
@@ -804,6 +821,28 @@ export function PaymentsConsole({
                             Race Pass
                           </a>
                         )}
+                        {item.payment_status !== "paid" &&
+                          item.payment_status !== "refunded" &&
+                          item.participant?.registration_id && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setShareTarget({
+                                  registrationId: item.participant!.registration_id,
+                                  fullName: item.participant!.full_name,
+                                  mobile: item.participant!.mobile,
+                                  whatsapp: item.participant!.whatsapp,
+                                  email: item.participant!.email,
+                                  paymentStatus: item.payment_status,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
+                              title="Share retry payment link via WhatsApp, SMS, or Email"
+                            >
+                              <Send className="h-3 w-3" />
+                              Share Link
+                            </button>
+                          )}
                         <button
                           type="button"
                           onClick={() => handleVerifyStatusApi(item.merchant_reference_id)}
@@ -1045,6 +1084,16 @@ export function PaymentsConsole({
           </div>
         </div>
       )}
+      <CashParticipantModal
+        open={showCashModal}
+        onClose={() => setShowCashModal(false)}
+        onCreated={() => void loadPayments()}
+      />
+      <SharePaymentLinkModal
+        target={shareTarget}
+        onClose={() => setShareTarget(null)}
+        onShared={() => void loadPayments()}
+      />
     </div>
   );
 }

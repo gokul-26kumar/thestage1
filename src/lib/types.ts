@@ -137,7 +137,33 @@ export interface PaymentAttemptWithParticipant extends PaymentAttemptRecord {
     registration_id: string;
     full_name: string;
     mobile: string;
+    whatsapp: string;
     email: string;
     package: PackageType;
   } | null;
+}
+
+export type ReminderStage = "confirmation" | "jan8" | "jan9";
+
+export interface PaidParticipantReminderItem {
+  participant_id: string;
+  registration_id: string;
+  full_name: string;
+  mobile: string;
+  whatsapp: string;
+  email: string;
+  city: string;
+  tshirt_size: TShirtSize;
+  package: PackageType;
+  amount: number;
+  source: PaymentSource;
+  merchant_reference_id: string;
+  transaction_id: string | null;
+  paidAt: string;
+  statusUrl: string;
+  racePassGenerated: boolean;
+  confirmationSentAt: string | null;
+  reminderJan8SentAt: string | null;
+  reminderJan9SentAt: string | null;
+  lastReminderChannel: string | null;
 }

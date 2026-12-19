@@ -134,6 +134,7 @@ test("CSV export and reconciliation parser enforce transaction_id for paid rows"
         registration_id: "TS1-ABC234",
         full_name: "Test User",
         mobile: "9876543210",
+        whatsapp: "9876543210",
         email: "test@example.com",
         package: "5k",
       },

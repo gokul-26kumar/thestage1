@@ -4,6 +4,7 @@ import {
   lookupPublicStatus,
 } from "@/lib/data/repository";
 import { getPhonePeMode } from "@/lib/env";
+import { ensureActiveRetryPaymentForRegistration } from "@/lib/payments/retry-order";
 import { verifyPhonePeTransactionStatus } from "@/lib/phonepe/client";
 import { getQrPaymentConfig, resolveQrPaymentForPackage } from "@/lib/qr-payment";
 import { triggerRacePassOnVerifiedPayment } from "@/lib/race-pass/service";
@@ -86,6 +87,26 @@ export async function GET(request: Request) {
         });
         if (refreshed) statusDto = refreshed;
       }
+    }
+  }
+
+  if (
+    getPhonePeMode() === "cashfree" &&
+    ["failed", "expired", "pending"].includes(statusDto.paymentStatus) &&
+    !statusDto.cashfreeSession
+  ) {
+    try {
+      await ensureActiveRetryPaymentForRegistration({
+        registrationId: statusDto.registrationId,
+      });
+      const refreshed = await lookupPublicStatus({
+        registrationId: parsed.data.registrationId,
+        mobile: parsed.data.mobile,
+        validToken,
+      });
+      if (refreshed) statusDto = refreshed;
+    } catch {
+      // Non-fatal fallback; keep existing status DTO
     }
   }
 

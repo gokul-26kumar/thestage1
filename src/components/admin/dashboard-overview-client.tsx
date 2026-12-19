@@ -10,7 +10,9 @@ import {
   ImageIcon,
   Loader2,
   RefreshCw,
+  Send,
   Ticket,
+  UserPlus,
   X,
   XCircle,
 } from "lucide-react";
@@ -18,16 +20,29 @@ import { formatInrFromPaise, PACKAGES } from "@/lib/constants";
 import type {
   AdminAuditLogRecord,
   DashboardKpis,
+  PaidParticipantReminderItem,
   PaymentAttemptWithParticipant,
 } from "@/lib/types";
 import { StatusBadge } from "@/components/status-badge";
+import { CashParticipantModal } from "./cash-participant-modal";
 import { EventEstimationCalculator } from "./event-estimation-calculator";
+import { EventRemindersPanel } from "./event-reminders-panel";
+import {
+  SharePaymentLinkModal,
+  type ShareLinkTarget,
+} from "./share-payment-link-modal";
 
 interface DashboardSnapshot {
   kpis: DashboardKpis;
   auditLogs: AdminAuditLogRecord[];
   pendingVerifications: PaymentAttemptWithParticipant[];
   recentPayments: PaymentAttemptWithParticipant[];
+  failedFollowUps?: PaymentAttemptWithParticipant[];
+  paidParticipants?: PaidParticipantReminderItem[];
+  channelStatus?: {
+    emailConfigured: boolean;
+    whatsappConfigured: boolean;
+  };
   paymentMode?: string;
   cashfreeEnv?: "SANDBOX" | "PRODUCTION" | null;
 }
@@ -61,6 +76,8 @@ export function DashboardOverviewClient({
   const [previewProof, setPreviewProof] = useState<PaymentAttemptWithParticipant | null>(
     null
   );
+  const [showCashModal, setShowCashModal] = useState(false);
+  const [shareTarget, setShareTarget] = useState<ShareLinkTarget | null>(null);
 
   const refreshDashboard = useCallback(async (quiet = false) => {
     if (!quiet) setRefreshing(true);
@@ -141,6 +158,9 @@ export function DashboardOverviewClient({
     kpis,
     pendingVerifications,
     recentPayments,
+    failedFollowUps = [],
+    paidParticipants = [],
+    channelStatus,
     auditLogs,
     paymentMode,
     cashfreeEnv,
@@ -203,12 +223,26 @@ export function DashboardOverviewClient({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowCashModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-orange-500 px-3.5 py-1.5 text-xs font-bold text-white transition hover:opacity-95"
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            + Add Cash Runner
+          </button>
+          <a
+            href="#event-reminders"
+            className="rounded-xl border border-white/10 bg-[#161616] px-3 py-1.5 text-xs font-semibold text-zinc-300 transition hover:border-[#FF5656]/50 hover:text-white"
+          >
+            Reminders (Jan 8 &amp; 9) ↓
+          </a>
           <a
             href="#calculator-section"
             className="rounded-xl border border-white/10 bg-[#161616] px-3 py-1.5 text-xs font-semibold text-zinc-300 transition hover:border-[#FF5656]/50 hover:text-white"
           >
-            Open P&amp;L Calculator ↓
+            P&amp;L Calculator ↓
           </a>
           <button
             type="button"
@@ -217,7 +251,7 @@ export function DashboardOverviewClient({
             className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#161616] px-3 py-1.5 text-xs font-semibold text-white transition hover:border-[#FF5656]/50 disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 text-[#FF5656] ${refreshing ? "animate-spin" : ""}`} />
-            Refresh Now
+            Refresh
           </button>
         </div>
       </div>
@@ -455,6 +489,24 @@ export function DashboardOverviewClient({
                               <Ticket className="h-3 w-3" />
                               View Pass
                             </a>
+                          ) : regId && item.participant ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setShareTarget({
+                                  registrationId: regId,
+                                  fullName: item.participant!.full_name,
+                                  mobile: item.participant!.mobile,
+                                  whatsapp: item.participant!.whatsapp,
+                                  email: item.participant!.email,
+                                  paymentStatus: item.payment_status,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/25"
+                            >
+                              <Send className="h-3 w-3" />
+                              Share Pay Link
+                            </button>
                           ) : (
                             <span className="text-[11px] text-zinc-500">Pending</span>
                           )}
@@ -500,6 +552,96 @@ export function DashboardOverviewClient({
           )}
         </section>
       </div>
+
+      {/* Failed / Pending Payment Follow-Up (Share Retry Link) */}
+      {failedFollowUps.length > 0 && (
+        <section className="rounded-2xl border border-amber-500/25 bg-[#0D0D0D] p-5 sm:p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-white">
+                Failed &amp; Unpaid Registrations ({failedFollowUps.length})
+              </h2>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Share a direct payment link via WhatsApp, SMS / Message, or Email so they can retry &amp; unlock their Race Pass.
+              </p>
+            </div>
+            <Link
+              href="/admin/payments"
+              className="text-xs font-semibold text-[#FF5656] hover:underline"
+            >
+              View All Payments →
+            </Link>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#1E1E1E] text-zinc-400">
+                  <th className="py-2.5 pr-3 font-semibold">Runner &amp; Reg ID</th>
+                  <th className="py-2.5 pr-3 font-semibold">Contact</th>
+                  <th className="py-2.5 pr-3 font-semibold">Category</th>
+                  <th className="py-2.5 pr-3 font-semibold">Status</th>
+                  <th className="py-2.5 text-right font-semibold">Share Payment Link</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1E1E1E]">
+                {failedFollowUps.map((item) => {
+                  const p = item.participant;
+                  if (!p) return null;
+                  return (
+                    <tr key={item.payment_id} className="hover:bg-[#141414]">
+                      <td className="py-3 pr-3">
+                        <p className="font-semibold text-white">{p.full_name}</p>
+                        <p className="font-mono text-[11px] text-zinc-400">
+                          {p.registration_id}
+                        </p>
+                      </td>
+                      <td className="py-3 pr-3">
+                        <p className="font-mono text-[11px] text-zinc-300">
+                          {p.whatsapp || p.mobile}
+                        </p>
+                        <p className="text-[11px] text-zinc-500">{p.email}</p>
+                      </td>
+                      <td className="py-3 pr-3 text-zinc-300">
+                        {PACKAGES[p.package].distanceTag} •{" "}
+                        {formatInrFromPaise(item.amount)}
+                      </td>
+                      <td className="py-3 pr-3">
+                        <StatusBadge status={item.payment_status} />
+                      </td>
+                      <td className="py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShareTarget({
+                              registrationId: p.registration_id,
+                              fullName: p.full_name,
+                              mobile: p.mobile,
+                              whatsapp: p.whatsapp,
+                              email: p.email,
+                              paymentStatus: item.payment_status,
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-1.5 text-[11px] font-bold text-black hover:bg-amber-400"
+                        >
+                          <Send className="h-3 w-3" />
+                          Share via WA / SMS / Mail
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* Paid Runner Confirmation & Jan 8 / Jan 9 Event Reminders */}
+      <EventRemindersPanel
+        items={paidParticipants}
+        channelStatus={channelStatus}
+        onUpdated={() => refreshDashboard(true)}
+      />
 
       {/* Event Budget & Revenue Estimation Calculator (#0D0D0D + #FF5656 + Gradient Highlight) */}
       <EventEstimationCalculator livePaidCount={kpis.paidRegistrations} />
@@ -561,6 +703,16 @@ export function DashboardOverviewClient({
           </div>
         </div>
       )}
+      <CashParticipantModal
+        open={showCashModal}
+        onClose={() => setShowCashModal(false)}
+        onCreated={() => void refreshDashboard(true)}
+      />
+      <SharePaymentLinkModal
+        target={shareTarget}
+        onClose={() => setShareTarget(null)}
+        onShared={() => void refreshDashboard(true)}
+      />
     </div>
   );
 }

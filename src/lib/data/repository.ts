@@ -14,6 +14,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type {
   AdminAuditLogRecord,
   DashboardKpis,
+  PaidParticipantReminderItem,
   ParticipantRecord,
   ParticipantWithAttempts,
   PaymentAttemptRecord,
@@ -171,17 +172,19 @@ export function buildPublicStatusDto(
 }
 
 export async function createRegistrationRecord(
-  input: ValidatedRegistration
+  input: ValidatedRegistration,
+  sourceOverride?: PaymentSource
 ): Promise<CreatedRegistration> {
   const phonePeMode = getPhonePeMode();
   const source: PaymentSource =
-    phonePeMode === "api" || phonePeMode === "cashfree" || phonePeMode === "payu"
+    sourceOverride ??
+    (phonePeMode === "api" || phonePeMode === "cashfree" || phonePeMode === "payu"
       ? "api"
       : phonePeMode === "mock"
       ? "mock"
       : phonePeMode === "qr"
       ? "manual"
-      : "bulk_csv";
+      : "bulk_csv");
   const registrationId = generateRegistrationId();
   const merchantReferenceId = generateMerchantReferenceId(registrationId, 1);
   const amount = getPackageAmountPaise(input.packageId);
@@ -878,6 +881,7 @@ export async function listPaymentAttempts(params?: {
               registration_id: p.registration_id,
               full_name: p.full_name,
               mobile: p.mobile,
+              whatsapp: p.whatsapp,
               email: p.email,
               package: p.package,
             }
@@ -906,7 +910,7 @@ export async function listPaymentAttempts(params?: {
   let query = supabase
     .from("payment_attempts")
     .select(
-      "*, participant:participants(registration_id, full_name, mobile, email, package)"
+      "*, participant:participants(registration_id, full_name, mobile, whatsapp, email, package)"
     )
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -1102,4 +1106,338 @@ export async function resolveMerchantReferenceId(
     .maybeSingle();
 
   return (data?.merchant_reference_id as string | undefined) || clean;
+}
+
+export async function createManualCashRegistration(
+  input: ValidatedRegistration,
+  cashReceiptRef?: string
+): Promise<CreatedRegistration & { receiptRef: string }> {
+  const created = await createRegistrationRecord(input, "manual");
+  const cleanRef = (cashReceiptRef || "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "-");
+  const receiptRef =
+    cleanRef ||
+    `CASH-${created.participant.registration_id.replace(/^TS1-/, "")}-${Date.now()
+      .toString()
+      .slice(-4)}`;
+
+  const synced = await applyVerifiedPaymentTransition({
+    merchantReferenceId: created.paymentAttempt.merchant_reference_id,
+    newStatus: "paid",
+    transactionId: receiptRef,
+    metadata: {
+      paymentMethod: "cash_offline",
+      addedByAdmin: true,
+      cashReceiptRef: receiptRef,
+      collectedAt: new Date().toISOString(),
+    },
+  });
+
+  const finalAttempt = synced.attempt ?? {
+    ...created.paymentAttempt,
+    payment_status: "paid" as const,
+    transaction_id: receiptRef,
+  };
+  const finalParticipant: ParticipantRecord = {
+    ...created.participant,
+    payment_status: "paid",
+    updated_at: finalAttempt.updated_at,
+  };
+
+  return {
+    participant: finalParticipant,
+    paymentAttempt: finalAttempt,
+    statusUrl: created.statusUrl,
+    receiptRef,
+  };
+}
+
+export async function getParticipantWithLatestAttemptByRegId(
+  registrationId: string
+): Promise<{
+  participant: ParticipantRecord;
+  latestAttempt: PaymentAttemptRecord | null;
+  attemptCount: number;
+} | null> {
+  const normalizedRegId = registrationId.trim().toUpperCase();
+
+  if (getStorageMode() === "memory") {
+    const store = getMemoryStore();
+    const participant = store.participants.find(
+      (p) => p.registration_id.toUpperCase() === normalizedRegId
+    );
+    if (!participant) return null;
+    const attempts = store.paymentAttempts
+      .filter((a) => a.participant_id === participant.participant_id)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+    return {
+      participant,
+      latestAttempt: attempts[0] ?? null,
+      attemptCount: attempts.length,
+    };
+  }
+
+  const supabase = createSupabaseAdminClient();
+  const { data: participant, error } = await supabase
+    .from("participants")
+    .select("*")
+    .eq("registration_id", normalizedRegId)
+    .maybeSingle();
+
+  if (error || !participant) return null;
+
+  const { data: attempts } = await supabase
+    .from("payment_attempts")
+    .select("*")
+    .eq("participant_id", (participant as ParticipantRecord).participant_id)
+    .order("created_at", { ascending: false });
+
+  const typedAttempts = (attempts ?? []) as PaymentAttemptRecord[];
+  return {
+    participant: participant as ParticipantRecord,
+    latestAttempt: typedAttempts[0] ?? null,
+    attemptCount: typedAttempts.length,
+  };
+}
+
+export async function createRetryPaymentAttempt(params: {
+  participantId: string;
+  registrationId: string;
+  amount: number;
+  source: PaymentSource;
+  attemptNumber: number;
+  metadata?: Record<string, unknown>;
+}): Promise<PaymentAttemptRecord> {
+  const merchantReferenceId = generateMerchantReferenceId(
+    params.registrationId,
+    params.attemptNumber
+  );
+  const now = new Date().toISOString();
+
+  if (getStorageMode() === "memory") {
+    const store = getMemoryStore();
+    const attempt: PaymentAttemptRecord = {
+      payment_id: randomUUID(),
+      participant_id: params.participantId,
+      merchant_reference_id: merchantReferenceId,
+      provider_order_id: null,
+      amount: params.amount,
+      payment_status: "pending",
+      transaction_id: null,
+      payment_link: null,
+      source: params.source,
+      raw_metadata: params.metadata ?? {},
+      created_at: now,
+      updated_at: now,
+    };
+    store.paymentAttempts.unshift(attempt);
+    const participant = store.participants.find(
+      (p) => p.participant_id === params.participantId
+    );
+    if (participant && participant.payment_status !== "paid") {
+      participant.payment_status = "pending";
+      participant.updated_at = now;
+    }
+    return attempt;
+  }
+
+  const supabase = createSupabaseAdminClient();
+  const { data, error } = await supabase
+    .from("payment_attempts")
+    .insert({
+      participant_id: params.participantId,
+      merchant_reference_id: merchantReferenceId,
+      amount: params.amount,
+      payment_status: "pending",
+      source: params.source,
+      raw_metadata: params.metadata ?? {},
+    })
+    .select("*")
+    .single();
+
+  if (error || !data) {
+    throw new Error(
+      `Failed to create retry payment attempt: ${error?.message || "unknown error"}`
+    );
+  }
+
+  await supabase
+    .from("participants")
+    .update({ payment_status: "pending", updated_at: now })
+    .eq("participant_id", params.participantId)
+    .neq("payment_status", "paid");
+
+  return data as PaymentAttemptRecord;
+}
+
+export async function updateAttemptMetadata(
+  merchantReferenceId: string,
+  metadataPatch: Record<string, unknown>
+): Promise<PaymentAttemptRecord | null> {
+  const now = new Date().toISOString();
+
+  if (getStorageMode() === "memory") {
+    const attempt = getMemoryStore().paymentAttempts.find(
+      (a) => a.merchant_reference_id === merchantReferenceId
+    );
+    if (!attempt) return null;
+    attempt.raw_metadata = { ...attempt.raw_metadata, ...metadataPatch };
+    attempt.updated_at = now;
+    return attempt;
+  }
+
+  const supabase = createSupabaseAdminClient();
+  const { data: existing, error: fetchErr } = await supabase
+    .from("payment_attempts")
+    .select("*")
+    .eq("merchant_reference_id", merchantReferenceId)
+    .maybeSingle();
+
+  if (fetchErr || !existing) return null;
+  const currentMeta =
+    (existing as PaymentAttemptRecord).raw_metadata &&
+    typeof (existing as PaymentAttemptRecord).raw_metadata === "object"
+      ? (existing as PaymentAttemptRecord).raw_metadata
+      : {};
+
+  const { data: updated, error: updateErr } = await supabase
+    .from("payment_attempts")
+    .update({
+      raw_metadata: { ...currentMeta, ...metadataPatch },
+      updated_at: now,
+    })
+    .eq("merchant_reference_id", merchantReferenceId)
+    .select("*")
+    .single();
+
+  if (updateErr) {
+    throw new Error(`Failed to update attempt metadata: ${updateErr.message}`);
+  }
+
+  return updated as PaymentAttemptRecord;
+}
+
+export async function listFollowUpPaymentAttempts(
+  limit = 40
+): Promise<PaymentAttemptWithParticipant[]> {
+  const all = await listPaymentAttempts({ status: "all", limit: Math.max(limit * 3, 120) });
+  const seenParticipants = new Set<string>();
+  const paidParticipantIds = new Set<string>();
+
+  for (const row of all) {
+    if (row.payment_status === "paid") {
+      paidParticipantIds.add(row.participant_id);
+    }
+  }
+
+  const followUps: PaymentAttemptWithParticipant[] = [];
+  for (const row of all) {
+    if (paidParticipantIds.has(row.participant_id)) continue;
+    if (seenParticipants.has(row.participant_id)) continue;
+    seenParticipants.add(row.participant_id);
+    if (
+      ["failed", "expired", "pending", "link_generated", "link_sent", "processing"].includes(
+        row.payment_status
+      )
+    ) {
+      followUps.push(row);
+    }
+    if (followUps.length >= limit) break;
+  }
+
+  return followUps;
+}
+
+export async function listPaidParticipantsForReminders(): Promise<
+  PaidParticipantReminderItem[]
+> {
+  await ensureRetentionPurged();
+  const appUrl = getAppUrl();
+
+  const buildRow = (
+    p: ParticipantRecord,
+    attempt: PaymentAttemptRecord | null
+  ): PaidParticipantReminderItem => {
+    const meta = attempt?.raw_metadata ?? {};
+    const token = createStatusToken(p.registration_id);
+    return {
+      participant_id: p.participant_id,
+      registration_id: p.registration_id,
+      full_name: p.full_name,
+      mobile: p.mobile,
+      whatsapp: p.whatsapp,
+      email: p.email,
+      city: p.city,
+      tshirt_size: p.tshirt_size,
+      package: p.package,
+      amount: p.amount,
+      source: attempt?.source ?? "api",
+      merchant_reference_id: attempt?.merchant_reference_id ?? "",
+      transaction_id: attempt?.transaction_id ?? null,
+      paidAt: attempt?.updated_at ?? p.updated_at,
+      statusUrl: `${appUrl}/payment/status?ref=${encodeURIComponent(
+        p.registration_id
+      )}&token=${encodeURIComponent(token)}`,
+      racePassGenerated: Boolean(meta.racePassGenerated || p.payment_status === "paid"),
+      confirmationSentAt:
+        typeof meta.confirmationSentAt === "string" ? meta.confirmationSentAt : null,
+      reminderJan8SentAt:
+        typeof meta.reminderJan8SentAt === "string" ? meta.reminderJan8SentAt : null,
+      reminderJan9SentAt:
+        typeof meta.reminderJan9SentAt === "string" ? meta.reminderJan9SentAt : null,
+      lastReminderChannel:
+        typeof meta.lastReminderChannel === "string" ? meta.lastReminderChannel : null,
+    };
+  };
+
+  if (getStorageMode() === "memory") {
+    const store = getMemoryStore();
+    return store.participants
+      .filter((p) => p.payment_status === "paid")
+      .map((p) => {
+        const attempts = store.paymentAttempts
+          .filter((a) => a.participant_id === p.participant_id)
+          .sort((a, b) => {
+            if (a.payment_status === "paid" && b.payment_status !== "paid") return -1;
+            if (b.payment_status === "paid" && a.payment_status !== "paid") return 1;
+            return b.created_at.localeCompare(a.created_at);
+          });
+        return buildRow(p, attempts[0] ?? null);
+      });
+  }
+
+  const supabase = createSupabaseAdminClient();
+  const [{ data: participants, error: pErr }, { data: attempts, error: aErr }] =
+    await Promise.all([
+      supabase
+        .from("participants")
+        .select("*")
+        .eq("payment_status", "paid")
+        .order("updated_at", { ascending: false }),
+      supabase
+        .from("payment_attempts")
+        .select("*")
+        .eq("payment_status", "paid")
+        .order("updated_at", { ascending: false }),
+    ]);
+
+  if (pErr) {
+    throw new Error(`Failed to load paid participants: ${pErr.message}`);
+  }
+  if (aErr) {
+    throw new Error(`Failed to load paid attempts: ${aErr.message}`);
+  }
+
+  const attemptByParticipant = new Map<string, PaymentAttemptRecord>();
+  for (const rawAttempt of (attempts ?? []) as PaymentAttemptRecord[]) {
+    if (!attemptByParticipant.has(rawAttempt.participant_id)) {
+      attemptByParticipant.set(rawAttempt.participant_id, rawAttempt);
+    }
+  }
+
+  return ((participants ?? []) as ParticipantRecord[]).map((p) =>
+    buildRow(p, attemptByParticipant.get(p.participant_id) ?? null)
+  );
 }

@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import {
   getDashboardKpis,
+  listFollowUpPaymentAttempts,
+  listPaidParticipantsForReminders,
   listPaymentAttempts,
   listRecentAuditLogs,
 } from "@/lib/data/repository";
 import { getCashfreeCredentials, getPhonePeMode } from "@/lib/env";
+import { getAutomatedChannelConfigStatus } from "@/lib/notifications/dispatch";
 import { requireAdminSession } from "@/lib/security/admin-guard";
 
 export async function GET() {
@@ -14,17 +17,29 @@ export async function GET() {
   }
 
   try {
-    const [kpis, auditLogs, pendingVerifications, recentPayments] = await Promise.all([
+    const [
+      kpis,
+      auditLogs,
+      pendingVerifications,
+      recentPayments,
+      failedFollowUps,
+      paidParticipants,
+    ] = await Promise.all([
       getDashboardKpis(),
       listRecentAuditLogs(15),
       listPaymentAttempts({ status: "processing", limit: 30 }),
-      listPaymentAttempts({ status: "all", limit: 10 }),
+      listPaymentAttempts({ status: "all", limit: 15 }),
+      listFollowUpPaymentAttempts(40),
+      listPaidParticipantsForReminders(),
     ]);
     return NextResponse.json({
       kpis,
       auditLogs,
       pendingVerifications,
       recentPayments,
+      failedFollowUps,
+      paidParticipants,
+      channelStatus: getAutomatedChannelConfigStatus(),
       paymentMode: getPhonePeMode(),
       cashfreeEnv: getCashfreeCredentials()?.env ?? null,
     });

@@ -3,10 +3,13 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { DashboardOverviewClient } from "@/components/admin/dashboard-overview-client";
 import {
   getDashboardKpis,
+  listFollowUpPaymentAttempts,
+  listPaidParticipantsForReminders,
   listPaymentAttempts,
   listRecentAuditLogs,
 } from "@/lib/data/repository";
 import { getCashfreeCredentials, getPhonePeMode, getStorageMode } from "@/lib/env";
+import { getAutomatedChannelConfigStatus } from "@/lib/notifications/dispatch";
 import { requireAdminSession } from "@/lib/security/admin-guard";
 
 export const dynamic = "force-dynamic";
@@ -17,15 +20,25 @@ export default async function AdminDashboardPage() {
     redirect("/admin/login");
   }
 
-  const [kpis, auditLogs, pendingVerifications, recentPayments] = await Promise.all([
+  const [
+    kpis,
+    auditLogs,
+    pendingVerifications,
+    recentPayments,
+    failedFollowUps,
+    paidParticipants,
+  ] = await Promise.all([
     getDashboardKpis(),
     listRecentAuditLogs(15),
     listPaymentAttempts({ status: "processing", limit: 30 }),
-    listPaymentAttempts({ status: "all", limit: 10 }),
+    listPaymentAttempts({ status: "all", limit: 15 }),
+    listFollowUpPaymentAttempts(40),
+    listPaidParticipantsForReminders(),
   ]);
 
   const paymentMode = getPhonePeMode();
   const cashfreeEnv = getCashfreeCredentials()?.env ?? null;
+  const channelStatus = getAutomatedChannelConfigStatus();
 
   return (
     <AdminShell
@@ -49,6 +62,9 @@ export default async function AdminDashboardPage() {
           auditLogs,
           pendingVerifications,
           recentPayments,
+          failedFollowUps,
+          paidParticipants,
+          channelStatus,
           paymentMode,
           cashfreeEnv,
         }}

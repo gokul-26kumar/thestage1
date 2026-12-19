@@ -4,6 +4,7 @@ import {
   lookupPublicStatus,
 } from "@/lib/data/repository";
 import { getPhonePeMode } from "@/lib/env";
+import { ensureActiveRetryPaymentForRegistration } from "@/lib/payments/retry-order";
 import { verifyPhonePeTransactionStatus } from "@/lib/phonepe/client";
 import { getQrPaymentConfig, resolveQrPaymentForPackage } from "@/lib/qr-payment";
 import { triggerRacePassOnVerifiedPayment } from "@/lib/race-pass/service";
@@ -69,6 +70,25 @@ export default async function PaymentStatusPage({
           registrationId: ref,
           validToken: true,
         });
+      }
+    }
+
+    if (
+      initialStatus &&
+      getPhonePeMode() === "cashfree" &&
+      ["failed", "expired", "pending"].includes(initialStatus.paymentStatus) &&
+      !initialStatus.cashfreeSession
+    ) {
+      try {
+        await ensureActiveRetryPaymentForRegistration({
+          registrationId: initialStatus.registrationId,
+        });
+        initialStatus = await lookupPublicStatus({
+          registrationId: ref,
+          validToken: true,
+        });
+      } catch {
+        // Non-fatal fallback
       }
     }
 
