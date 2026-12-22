@@ -7,6 +7,7 @@ import {
 } from "@/lib/data/repository";
 import { qrUtrSubmissionSchema, savePaymentScreenshot } from "@/lib/qr-payment";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
+import { stripDangerousKeys } from "@/lib/security/prototype-guard";
 import { verifyStatusToken } from "@/lib/security/status-token";
 
 export async function POST(request: Request) {
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
     }
   } else {
     try {
-      rawFields = (await request.json()) as Record<string, unknown>;
+      rawFields = stripDangerousKeys((await request.json()) as Record<string, unknown>);
     } catch {
       return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
     }

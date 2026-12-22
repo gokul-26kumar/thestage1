@@ -9,10 +9,15 @@ import {
 import { getPayuCredentials, getPhonePeMode } from "@/lib/env";
 import { verifyPayuPaymentLinkStatus } from "@/lib/payu/client";
 import { triggerRacePassForMerchantRef } from "@/lib/race-pass/service";
+import {
+  safeJsonParse,
+  safePickOwnProperty,
+  stripDangerousKeys,
+} from "@/lib/security/prototype-guard";
 
 function pickString(obj: Record<string, unknown>, keys: string[]): string | null {
   for (const key of keys) {
-    const val = obj[key];
+    const val = safePickOwnProperty(obj, key);
     if (typeof val === "string" && val.trim()) return val.trim();
     if (typeof val === "number" && Number.isFinite(val)) return String(val);
   }
@@ -44,15 +49,19 @@ export async function POST(request: Request) {
 
   let flatPayload: Record<string, unknown> = {};
   if (contentType.includes("application/x-www-form-urlencoded")) {
-    flatPayload = Object.fromEntries(new URLSearchParams(rawBody).entries());
+    flatPayload = stripDangerousKeys(
+      Object.fromEntries(new URLSearchParams(rawBody).entries())
+    );
   } else {
     try {
-      const parsed = JSON.parse(rawBody) as Record<string, unknown>;
+      const parsed = safeJsonParse<Record<string, unknown>>(rawBody);
+      const resultObj = safePickOwnProperty(parsed, "result");
+      const dataObj = safePickOwnProperty(parsed, "data");
       flatPayload =
-        parsed.result && typeof parsed.result === "object"
-          ? { ...parsed, ...(parsed.result as Record<string, unknown>) }
-          : parsed.data && typeof parsed.data === "object"
-          ? { ...parsed, ...(parsed.data as Record<string, unknown>) }
+        resultObj && typeof resultObj === "object"
+          ? stripDangerousKeys({ ...parsed, ...(resultObj as Record<string, unknown>) })
+          : dataObj && typeof dataObj === "object"
+          ? stripDangerousKeys({ ...parsed, ...(dataObj as Record<string, unknown>) })
           : parsed;
     } catch {
       return NextResponse.json({ error: "Invalid PayU webhook payload." }, { status: 400 });

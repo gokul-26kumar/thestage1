@@ -10,6 +10,7 @@ import {
 import { getAppUrl, getPhonePeMode, getStorageMode } from "@/lib/env";
 import { generateMerchantReferenceId, generateRegistrationId } from "@/lib/ids";
 import { createStatusToken } from "@/lib/security/status-token";
+import { stripDangerousKeys } from "@/lib/security/prototype-guard";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type {
   AdminAuditLogRecord,
@@ -339,7 +340,10 @@ export async function applyVerifiedPaymentTransition(params: {
     if (params.transactionId) attempt.transaction_id = params.transactionId;
     if (params.paymentLink) attempt.payment_link = params.paymentLink;
     if (params.metadata) {
-      attempt.raw_metadata = { ...attempt.raw_metadata, ...params.metadata };
+      attempt.raw_metadata = stripDangerousKeys({
+        ...attempt.raw_metadata,
+        ...stripDangerousKeys(params.metadata),
+      });
     }
     attempt.updated_at = now;
 
@@ -361,7 +365,7 @@ export async function applyVerifiedPaymentTransition(params: {
     p_provider_order_id: params.providerOrderId ?? null,
     p_transaction_id: params.transactionId ?? null,
     p_payment_link: params.paymentLink ?? null,
-    p_metadata: params.metadata ?? {},
+    p_metadata: stripDangerousKeys(params.metadata ?? {}),
   });
 
   if (error) {
@@ -1283,7 +1287,10 @@ export async function updateAttemptMetadata(
       (a) => a.merchant_reference_id === merchantReferenceId
     );
     if (!attempt) return null;
-    attempt.raw_metadata = { ...attempt.raw_metadata, ...metadataPatch };
+    attempt.raw_metadata = stripDangerousKeys({
+      ...attempt.raw_metadata,
+      ...stripDangerousKeys(metadataPatch),
+    });
     attempt.updated_at = now;
     return attempt;
   }
@@ -1305,7 +1312,10 @@ export async function updateAttemptMetadata(
   const { data: updated, error: updateErr } = await supabase
     .from("payment_attempts")
     .update({
-      raw_metadata: { ...currentMeta, ...metadataPatch },
+      raw_metadata: stripDangerousKeys({
+        ...currentMeta,
+        ...stripDangerousKeys(metadataPatch),
+      }),
       updated_at: now,
     })
     .eq("merchant_reference_id", merchantReferenceId)

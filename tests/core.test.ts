@@ -13,6 +13,12 @@ import {
   verifyXVerifyCallback,
 } from "../src/lib/phonepe/crypto";
 import { createStatusToken, verifyStatusToken } from "../src/lib/security/status-token";
+import {
+  safeJsonParse,
+  safePickOwnProperty,
+  sanitizeWorkerOptions,
+  stripDangerousKeys,
+} from "../src/lib/security/prototype-guard";
 import { mapPhonePeOrderState } from "../src/lib/phonepe/client";
 import { DATA_RETENTION_UNTIL_ISO } from "../src/lib/constants";
 import {
@@ -477,4 +483,82 @@ test("Race Pass generates PNG and PDF only after verified Paid status, deduplica
   if (pdfRes.ok) {
     assert.equal(pdfRes.pdfBuffer.subarray(0, 5).toString("utf8"), "%PDF-");
   }
+});
+
+test("prototype pollution guards strip dangerous JSON keys and ignore inherited properties", () => {
+  const maliciousPayload =
+    '{"__proto__":{"polluted":true},"constructor":{"prototype":{"admin":true}},"nested":{"prototype":{"x":1},"ok":"yes"}}';
+  const parsed = safeJsonParse<Record<string, unknown>>(maliciousPayload);
+
+  assert.equal(Object.hasOwn(parsed, "__proto__"), false);
+  assert.equal(Object.hasOwn(parsed, "constructor"), false);
+  assert.equal(({} as Record<string, unknown>).polluted, undefined);
+  assert.equal(({} as Record<string, unknown>).admin, undefined);
+
+  const nested = safePickOwnProperty(parsed, "nested") as Record<string, unknown>;
+  assert.equal(nested.ok, "yes");
+  assert.equal(Object.hasOwn(nested, "prototype"), false);
+
+  const rawWithOwnProto = JSON.parse(
+    '{"__proto__":{"execArgv":["--eval=1"]},"constructor":{"env":{"NODE_OPTIONS":"--require=evil"}},"safeField":"value"}'
+  ) as Record<string, unknown>;
+  const merged = stripDangerousKeys(rawWithOwnProto);
+  assert.equal(Object.hasOwn(merged, "safeField"), true);
+  assert.equal(Object.hasOwn(merged, "__proto__"), false);
+  assert.equal(Object.hasOwn(merged, "constructor"), false);
+  assert.equal((merged as Record<string, unknown>).execArgv, undefined);
+});
+
+test("worker option sanitizer blocks inherited Object.prototype gadgets and unsafe flags", () => {
+  const proto = Object.prototype as Record<string, unknown>;
+  try {
+    proto.filename = "/tmp/attacker-rce.js";
+    proto.execArgv = ["--eval", "process.exit(1)"];
+    proto.env = { NODE_OPTIONS: "--require=/tmp/attacker.js" };
+    proto.argv = ["--malicious"];
+    proto.resourceLimits = { maxOldGenerationSizeMb: 4096 };
+
+    // Inherited properties must NEVER influence empty or unrelated worker options
+    const sanitized = sanitizeWorkerOptions({});
+    assert.equal(Object.getPrototypeOf(sanitized), null);
+    assert.equal(sanitized.filename, undefined);
+    assert.equal(sanitized.execArgv, undefined);
+    assert.equal(sanitized.env, undefined);
+    assert.equal(sanitized.argv, undefined);
+    assert.equal(sanitized.resourceLimits, undefined);
+    assert.equal(safePickOwnProperty({}, "filename"), undefined);
+  } finally {
+    delete proto.filename;
+    delete proto.execArgv;
+    delete proto.env;
+    delete proto.argv;
+    delete proto.resourceLimits;
+  }
+
+  // Own malicious execArgv / unauthorized filename / NODE_OPTIONS env must be rejected
+  assert.throws(() =>
+    sanitizeWorkerOptions({ execArgv: ["--eval=require('fs')"] })
+  );
+  assert.throws(() =>
+    sanitizeWorkerOptions(
+      { filename: "unlisted-worker.js" },
+      { allowedFilenames: ["trusted-worker.js"] }
+    )
+  );
+  assert.throws(() =>
+    sanitizeWorkerOptions({ env: { NODE_OPTIONS: "--inspect" } }, { allowCustomEnv: true })
+  );
+
+  // Valid allowlisted own properties are preserved cleanly
+  const valid = sanitizeWorkerOptions(
+    {
+      filename: "trusted-worker.js",
+      execArgv: ["--max-old-space-size=512"],
+      resourceLimits: { maxOldGenerationSizeMb: 512 },
+    },
+    { allowedFilenames: ["trusted-worker.js"] }
+  );
+  assert.equal(valid.filename, "trusted-worker.js");
+  assert.deepEqual(valid.execArgv, ["--max-old-space-size=512"]);
+  assert.equal(valid.resourceLimits?.maxOldGenerationSizeMb, 512);
 });

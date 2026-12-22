@@ -11,6 +11,7 @@ import {
 } from "@/lib/data/repository";
 import { getPhonePeMode } from "@/lib/env";
 import { triggerRacePassForMerchantRef } from "@/lib/race-pass/service";
+import { safeJsonParse } from "@/lib/security/prototype-guard";
 
 interface CashfreeWebhookPayload {
   type?: string;
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
 
   let payload: CashfreeWebhookPayload;
   try {
-    payload = JSON.parse(rawBody) as CashfreeWebhookPayload;
+    payload = safeJsonParse<CashfreeWebhookPayload>(rawBody);
   } catch {
     return NextResponse.json({ error: "Invalid JSON webhook payload." }, { status: 400 });
   }

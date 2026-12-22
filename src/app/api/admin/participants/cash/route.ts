@@ -12,6 +12,7 @@ import {
 } from "@/lib/data/repository";
 import { triggerRacePassOnVerifiedPayment } from "@/lib/race-pass/service";
 import { requireAdminSession } from "@/lib/security/admin-guard";
+import { stripDangerousKeys } from "@/lib/security/prototype-guard";
 import { getClientIp } from "@/lib/security/rate-limit";
 import { registrationSchema } from "@/lib/validation/registration";
 
@@ -40,8 +41,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
   }
 
+  const safeBody =
+    typeof body === "object" && body !== null && !Array.isArray(body)
+      ? stripDangerousKeys(body as Record<string, unknown>)
+      : {};
+
   const parsed = adminCashSchema.safeParse({
-    ...(typeof body === "object" && body !== null ? body : {}),
+    ...safeBody,
     privacyConsent: true,
     turnstileToken: "",
   });

@@ -46,7 +46,10 @@
     "tailwindcss": "^4.1.8",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3",
-    "vitest": "^3.1.4",
+    "vitest": "^4.1.12",
     "wrangler": "^4.148.0"
+  },
+  "overrides": {
+    "tinypool": ">=2.1.2"
   }
 }

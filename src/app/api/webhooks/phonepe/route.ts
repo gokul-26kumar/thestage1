@@ -9,6 +9,7 @@ import { getPhonePeMode } from "@/lib/env";
 import { verifyPhonePeTransactionStatus } from "@/lib/phonepe/client";
 import { verifyIncomingPhonePeWebhook } from "@/lib/phonepe/crypto";
 import { triggerRacePassForMerchantRef } from "@/lib/race-pass/service";
+import { safeJsonParse, safePickOwnProperty } from "@/lib/security/prototype-guard";
 
 interface ParsedPhonePeWebhook {
   eventType: string;
@@ -33,24 +34,25 @@ function mapPhonePeState(rawState: string | undefined): PaymentStatus | null {
 function parseWebhookBody(rawBody: string): ParsedPhonePeWebhook | null {
   let json: Record<string, unknown>;
   try {
-    json = JSON.parse(rawBody) as Record<string, unknown>;
+    json = safeJsonParse<Record<string, unknown>>(rawBody);
   } catch {
     return null;
   }
 
   let decodedData: Record<string, unknown> = json;
-  if (typeof json.response === "string") {
+  const responseStr = safePickOwnProperty(json, "response");
+  if (typeof responseStr === "string") {
     try {
-      const decodedStr = Buffer.from(json.response, "base64").toString("utf8");
-      decodedData = JSON.parse(decodedStr) as Record<string, unknown>;
+      const decodedStr = Buffer.from(responseStr, "base64").toString("utf8");
+      decodedData = safeJsonParse<Record<string, unknown>>(decodedStr);
     } catch {
       return null;
     }
   }
 
   const nested =
-    (decodedData.payload as Record<string, unknown> | undefined) ||
-    (decodedData.data as Record<string, unknown> | undefined) ||
+    (safePickOwnProperty(decodedData, "payload") as Record<string, unknown> | undefined) ||
+    (safePickOwnProperty(decodedData, "data") as Record<string, unknown> | undefined) ||
     decodedData;
 
   const merchantReferenceId =

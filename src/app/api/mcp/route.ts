@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { MCP_TOOLS } from "@/app/.well-known/mcp/server-card.json/route";
 import { DATA_RETENTION_LABEL, EVENT_DETAILS, MAX_PARTICIPANTS, PACKAGES } from "@/lib/constants";
 import { getRemainingCapacitySummary, lookupPublicStatus } from "@/lib/data/repository";
+import { stripDangerousKeys } from "@/lib/security/prototype-guard";
 import { statusLookupSchema } from "@/lib/validation/registration";
 
 interface JsonRpcRequest {
@@ -41,7 +42,7 @@ export async function OPTIONS() {
 export async function POST(request: Request) {
   let req: JsonRpcRequest;
   try {
-    req = (await request.json()) as JsonRpcRequest;
+    req = stripDangerousKeys((await request.json()) as JsonRpcRequest);
   } catch {
     return NextResponse.json(
       { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } },
@@ -78,7 +79,8 @@ export async function POST(request: Request) {
 
   if (method === "tools/call") {
     const toolName = String(req.params?.name || "");
-    const args = (req.params?.arguments ?? {}) as Record<string, unknown>;
+    const rawParams = req.params && Object.hasOwn(req.params, "arguments") ? req.params.arguments : {};
+    const args = stripDangerousKeys((rawParams ?? {}) as Record<string, unknown>);
 
     if (toolName === "get_event_details") {
       const payload = {
