@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://thestage1.com"),
   title: "THE STAGE 1 — Run For A Healthier Bengaluru | Marathon & Event Portal",
   description:
-    "Official marathon registration and event experience by THE STAGE 1 at MES Ground, Bengaluru. Register for 5 KM or 10 KM — T-Shirt, Bib & Refreshments inclusive.",
+    "Official marathon registration and event experience by THE STAGE 1 at MES Ground, Bengaluru. Register for 5 KM or 10 KM — T-Shirt, Bib, Finisher Medal, Certificate & Refreshments inclusive.",
   alternates: {
     canonical: "./",
   },

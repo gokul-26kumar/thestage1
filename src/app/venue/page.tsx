@@ -68,7 +68,9 @@ export default function VenuePage() {
                   <p className="text-[10px] font-semibold uppercase text-[#475569]">
                     Included
                   </p>
-                  <p className="font-bold text-[#0C2D48]">T-Shirt • Bib • Food</p>
+                  <p className="font-bold text-[#0C2D48]">
+                    T-Shirt • Bib • Medal • Cert • Food
+                  </p>
                 </div>
               </div>
             </div>

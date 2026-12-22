@@ -45,7 +45,7 @@ Official venue for **${EVENT_DETAILS.brandName} — ${EVENT_DETAILS.eventTitle}*
 - **Venue:** ${EVENT_DETAILS.venueFull}
 - **Gates Open:** 5:15 AM IST (Bib & T-Shirt verification, warm-up)
 - **Flag-Off:** 6:00 AM IST
-- **Included for All Confirmed Runners:** Dry-fit T-shirt (S, M, L, XL), Race Bib, on-course hydration & medical aid, and post-finish refreshments.
+- **Included for All Confirmed Runners:** Dry-fit T-shirt (S, M, L, XL), Race Bib, Finisher Medal, Participant Certificate, on-course hydration & medical aid, and post-finish refreshments.
 
 ## Next Steps
 - [Register Now](https://thestage1.com/register)

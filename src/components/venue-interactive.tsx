@@ -53,8 +53,9 @@ const SCHEDULE_ITEMS: Array<{
   },
   {
     time: "07:15 AM",
-    title: "Refreshments, Hydration & Finisher Zone",
-    detail: "Post-run healthy breakfast refreshments, hydration & photo wall.",
+    title: "Medal, Certificate & Finisher Refreshments",
+    detail:
+      "Collect your official Finisher Medal & Certificate alongside healthy post-run refreshments, hydration & photo wall.",
     wave: "all",
   },
 ];
@@ -89,11 +90,12 @@ const VENUE_ZONES = [
   },
   {
     id: "refreshments",
-    name: "Refreshment Pavilion",
+    name: "Medal, Certificate & Refreshment Pavilion",
     badge: "Post-Finish",
-    summary: "Inclusive post-race refreshments and recovery stretch area.",
+    summary:
+      "Collect your Finisher Medal, Certificate, and inclusive post-race refreshments.",
     notes:
-      "Show your race bib at the Refreshment Pavilion after crossing the finish line.",
+      "Show your race bib at the Finisher Pavilion after crossing the finish line to receive your medal, certificate, and refreshments.",
     icon: Utensils,
   },
   {

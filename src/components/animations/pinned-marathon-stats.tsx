@@ -53,7 +53,7 @@ const MARATHON_STATS: StatDef[] = [
     format: (v) => `${Math.round(v)}%`,
     initialText: "0%",
     finalText: "100%",
-    caption: "T-Shirt, Race Bib & Refreshments included",
+    caption: "T-Shirt, Race Bib, Medal, Certificate & Refreshments",
   },
   {
     id: "date",
@@ -250,9 +250,10 @@ export function PinnedMarathonStats() {
               with energy, precision, and community spirit.
             </p>
             <p className="text-sm leading-relaxed text-[#475569] sm:text-base">
-              From bib verification and warm-up sessions to hydration zones and finisher
-              refreshments at <strong className="text-[#0C2D48]">MES Ground, Bengaluru</strong>,
-              every checkpoint is built for an unforgettable run.
+              From bib verification and warm-up sessions to finisher medals, certificates,
+              hydration zones, and refreshments at{" "}
+              <strong className="text-[#0C2D48]">MES Ground, Bengaluru</strong>, every checkpoint
+              is built for an unforgettable run.
             </p>
             <div className="flex flex-wrap gap-6 pt-2 text-sm font-bold text-[#0C2D48]">
               <Link

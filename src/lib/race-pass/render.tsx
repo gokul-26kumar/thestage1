@@ -280,13 +280,13 @@ export async function renderRacePassPngBuffer(
           <div
             style={{
               display: "flex",
-              fontSize: "15px",
+              fontSize: "13px",
               fontWeight: 700,
-              letterSpacing: "0.08em",
+              letterSpacing: "0.06em",
               color: "#0C2D48",
             }}
           >
-            T-SHIRT SIZE: {participant.tshirt_size} • BIB &amp; REFRESHMENT INCLUSIVE
+            T-SHIRT SIZE: {participant.tshirt_size} • BIB, MEDAL, CERT &amp; REFRESHMENT INCLUSIVE
           </div>
         </div>
       </div>

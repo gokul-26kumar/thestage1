@@ -43,8 +43,8 @@ const RACE_STAGES = [
   },
   {
     code: "05",
-    title: "FINISHER &\nREFRESHMENT",
-    body: "Celebrate across the finish arch with inclusive healthy refreshments and photo zone.",
+    title: "MEDAL, CERT &\nREFRESHMENT",
+    body: "Collect your official finisher medal and certificate across the finish arch with healthy refreshments and photo zone.",
     icon: Utensils,
     accent: "#10B981",
   },
@@ -145,8 +145,9 @@ export function RaceJourneyStrip() {
           </div>
 
           <p className="max-w-md text-sm leading-relaxed text-sky-100/80">
-            From your morning bib check-in at MES Ground to hydration points and finisher
-            refreshments — THE STAGE 1 runs every stage as one seamless experience.
+            From your morning bib check-in at MES Ground to hydration points, finisher medals,
+            certificates, and refreshments — THE STAGE 1 runs every stage as one seamless
+            experience.
           </p>
         </div>
 

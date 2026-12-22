@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRight,
+  Award,
   Building2,
   CalendarDays,
   CheckCircle2,
   HelpCircle,
   Mail,
   MapPin,
+  Medal,
   Phone,
   Shirt,
   Ticket,
@@ -34,7 +36,7 @@ export const metadata: Metadata = {
 const FAQS = [
   {
     q: "What is included in the 5 KM and 10 KM registration fee?",
-    a: "Every confirmed runner receives an official dry-fit T-shirt (S, M, L, XL), race bib, on-course hydration support, and post-finish refreshments.",
+    a: "Every confirmed runner receives an official dry-fit T-shirt (S, M, L, XL), race bib, finisher medal, participant certificate, on-course hydration support, and post-finish refreshments.",
   },
   {
     q: "Where is the marathon held and what time should runners report?",
@@ -113,8 +115,8 @@ export default function HomePage() {
                   Join Bengaluru’s morning fitness run at{" "}
                   <strong className="text-[#0C2D48]">{EVENT_DETAILS.venueFull}</strong>. Choose{" "}
                   <strong className="text-[#0C2D48]">5 KM (₹799)</strong> or{" "}
-                  <strong className="text-[#0C2D48]">10 KM (₹999)</strong> — T-Shirt, Race Bib
-                  & Refreshments included.
+                  <strong className="text-[#0C2D48]">10 KM (₹999)</strong> — T-Shirt, Race Bib,
+                  Medal, Certificate &amp; Refreshments included.
                 </p>
               </div>
 
@@ -148,7 +150,9 @@ export default function HomePage() {
                     <p className="text-[11px] font-semibold uppercase text-[#475569]">
                       Inclusive Kit
                     </p>
-                    <p className="text-sm font-bold text-[#0C2D48]">T-Shirt & Bib</p>
+                    <p className="text-sm font-bold text-[#0C2D48]">
+                      T-Shirt, Bib, Medal &amp; Cert
+                    </p>
                   </div>
                 </div>
               </div>
@@ -256,7 +260,7 @@ export default function HomePage() {
 
                       <p className="mt-3 text-sm text-[#475569]">{pkg.description}</p>
 
-                      <ul className="mt-5 grid grid-cols-3 gap-2 border-t border-slate-100 pt-4 text-xs font-semibold text-[#0C2D48]">
+                      <ul className="mt-5 grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-4 text-xs font-semibold text-[#0C2D48] sm:grid-cols-3">
                         <li className="flex items-center gap-1.5">
                           <Shirt className="h-4 w-4 text-[#10B981]" />
                           T-Shirt
@@ -264,6 +268,14 @@ export default function HomePage() {
                         <li className="flex items-center gap-1.5">
                           <Ticket className="h-4 w-4 text-[#10B981]" />
                           Race Bib
+                        </li>
+                        <li className="flex items-center gap-1.5">
+                          <Medal className="h-4 w-4 text-[#10B981]" />
+                          Finisher Medal
+                        </li>
+                        <li className="flex items-center gap-1.5">
+                          <Award className="h-4 w-4 text-[#10B981]" />
+                          Certificate
                         </li>
                         <li className="flex items-center gap-1.5">
                           <Utensils className="h-4 w-4 text-[#10B981]" />
@@ -366,9 +378,9 @@ export default function HomePage() {
                   </div>
                 </div>
                 <p className="mt-4 text-sm leading-relaxed text-[#475569]">
-                  View wave start times for the 5 KM & 10 KM runs, interactive ground zones
-                  (Bib & T-Shirt desk, Hydration & Medical aid, Refreshment pavilion), and live
-                  map directions to MES Ground.
+                  View wave start times for the 5 KM &amp; 10 KM runs, interactive ground zones
+                  (Bib &amp; T-Shirt desk, Hydration &amp; Medical aid, Finisher Medal,
+                  Certificate &amp; Refreshment pavilion), and live map directions to MES Ground.
                 </p>
               </div>
 

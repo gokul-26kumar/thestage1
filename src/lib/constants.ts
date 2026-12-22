@@ -12,7 +12,7 @@ export const EVENT_DETAILS = {
   venueFull: "MES Ground, Bengaluru",
   officeAddress:
     "2nd Block, Bsnl Telephone Exchange Cum Customer Service Center, 154, 36th Cross Rd, RT Nagar, 5th Block, Jayanagar, Bengaluru, Karnataka 560041",
-  inclusions: "T-Shirt • Bib • Refreshment Inclusive",
+  inclusions: "T-Shirt • Bib • Medal • Certificate • Refreshment Inclusive",
   organiser: {
     name: "Akshay Kumar",
     email: "akshay.n.g31@gmail.com",
@@ -39,7 +39,7 @@ export const PACKAGES = {
     distanceTag: "5 KM",
     amountPaise: 79900,
     amountInr: 799,
-    description: "5 KM community run • T-Shirt, Race Bib & Refreshments inclusive.",
+    description: "5 KM community run • T-Shirt, Race Bib, Finisher Medal, Certificate & Refreshments inclusive.",
   },
   "10k": {
     id: "10k",
@@ -47,7 +47,7 @@ export const PACKAGES = {
     distanceTag: "10 KM",
     amountPaise: 99900,
     amountInr: 999,
-    description: "10 KM timed endurance run • T-Shirt, Race Bib & Refreshments inclusive.",
+    description: "10 KM timed endurance run • T-Shirt, Race Bib, Finisher Medal, Certificate & Refreshments inclusive.",
   },
 } as const;
 

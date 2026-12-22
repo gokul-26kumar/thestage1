@@ -74,7 +74,7 @@ export default function TermsPage() {
             </h2>
             <p className="text-sm leading-relaxed text-[#475569]">
               Registration fees (₹799 for 5 KM and ₹999 for 10 KM, inclusive of T-shirt, race bib,
-              and refreshments) are non-refundable once confirmed, except in the event of full event
+              finisher medal, participant certificate, and refreshments) are non-refundable once confirmed, except in the event of full event
               cancellation without rescheduling. For duplicate payment or transaction issues, contact{" "}
               <a
                 href={`mailto:${EVENT_DETAILS.organiser.email}`}

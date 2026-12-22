@@ -780,7 +780,7 @@ export function RegistrationForm({
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-[#475569]">
-                  <span>T-Shirt, Bib & Refreshment</span>
+                  <span>T-Shirt, Bib, Medal, Cert &amp; Refreshment</span>
                   <span className="font-bold text-[#10B981]">Inclusive</span>
                 </div>
                 <div className="flex items-center justify-between text-[#475569]">
