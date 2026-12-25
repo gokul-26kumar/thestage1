@@ -26,6 +26,7 @@ import {
 } from "@/lib/constants";
 import type { PaymentAttemptWithParticipant, QrPaymentConfig } from "@/lib/types";
 import { StatusBadge } from "@/components/status-badge";
+import { useAdminUi } from "./admin-ui-context";
 import { CashParticipantModal } from "./cash-participant-modal";
 import {
   DeleteParticipantModal,
@@ -52,6 +53,7 @@ export function PaymentsConsole({
   paymentMode?: string;
   cashfreeEnv?: "SANDBOX" | "PRODUCTION" | null;
 }) {
+  const { pushToast, openRunnerDrawer, drawerRevision } = useAdminUi();
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [items, setItems] = useState<PaymentAttemptWithParticipant[]>([]);
@@ -201,7 +203,19 @@ export function PaymentsConsole({
     return () => {
       active = false;
     };
-  }, [fetchPaymentsData]);
+  }, [fetchPaymentsData, drawerRevision]);
+
+  useEffect(() => {
+    if (!editingAttempt && !screenshotAttempt) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setEditingAttempt(null);
+        setScreenshotAttempt(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editingAttempt, screenshotAttempt]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -263,10 +277,14 @@ export function PaymentsConsole({
     });
     const data = (await res.json()) as { error?: string };
     if (!res.ok) {
-      setError(data.error || "Unable to verify live gateway payment status.");
+      const msg = data.error || "Unable to verify live gateway payment status.";
+      setError(msg);
+      pushToast({ kind: "error", title: "Gateway sync failed", detail: msg });
       return;
     }
-    setMessage(`Synced latest live gateway status for ${merchantReferenceId}.`);
+    const okMsg = `Synced latest live gateway status for ${merchantReferenceId}.`;
+    setMessage(okMsg);
+    pushToast({ kind: "success", title: "Gateway status synced", detail: okMsg });
     await loadPayments();
   };
 
@@ -297,15 +315,16 @@ export function PaymentsConsole({
         return;
       }
 
-      setMessage(
+      const msg =
         manualStatus === "paid"
           ? `Approved ${editingAttempt.merchant_reference_id} as Paid${
               data.racePassGenerated
                 ? " and automatically generated the participant's Official Race Pass."
                 : "."
             }`
-          : `Updated ${editingAttempt.merchant_reference_id} to ${PAYMENT_STATUS_LABELS[manualStatus]} (logged in audit trail).`
-      );
+          : `Updated ${editingAttempt.merchant_reference_id} to ${PAYMENT_STATUS_LABELS[manualStatus]} (logged in audit trail).`;
+      setMessage(msg);
+      pushToast({ kind: "success", title: "Payment updated", detail: msg });
       setEditingAttempt(null);
       await loadPayments();
     } finally {
@@ -318,9 +337,9 @@ export function PaymentsConsole({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/60 px-4 py-3 text-xs text-indigo-950">
-        <div className="flex items-center gap-2 font-bold">
-          <CreditCard className="h-4 w-4 text-indigo-600" />
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0D0D0D] px-4 py-3.5 text-xs">
+        <div className="flex items-center gap-2 font-bold text-white">
+          <CreditCard className="h-4 w-4 text-[#FF5656]" />
           <span>
             Active Checkout Gateway:{" "}
             {paymentMode === "cashfree"
@@ -336,19 +355,19 @@ export function PaymentsConsole({
               : "Mock / Staging"}
           </span>
         </div>
-        <span className="text-[11px] font-medium text-indigo-800">
-          Use <strong>Sync Gateway</strong> on any pending order to pull the latest status &amp; issue a Race Pass.
+        <span className="text-[11px] font-medium text-zinc-400">
+          Use <strong className="text-zinc-200">Sync Gateway</strong> on any pending order to pull latest status &amp; issue a Race Pass.
         </span>
       </div>
 
       {message && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900">
-          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-200">
+          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
           {message}
         </div>
       )}
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+        <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
           {error}
         </div>
       )}
@@ -356,11 +375,13 @@ export function PaymentsConsole({
       {/* Backup QR & Bulk CSV Tools (Expanded when QR or Bulk mode is active) */}
       <details
         open={isQrActive || isBulkActive}
-        className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+        className="rounded-2xl border border-white/10 bg-[#0D0D0D] p-4"
       >
-        <summary className="cursor-pointer list-none text-xs font-bold text-slate-800">
-          Backup UPI QR Settings &amp; Bulk CSV Reconciliation Tools{" "}
-          <span className="font-normal text-slate-500">
+        <summary className="cursor-pointer list-none text-xs font-bold text-zinc-200">
+          {paymentMode === "cashfree"
+            ? "Legacy / Fallback Gateway Tools (UPI QR Settings & PhonePe Bulk CSV)"
+            : "UPI QR Settings & Bulk CSV Reconciliation Tools"}{" "}
+          <span className="font-normal text-zinc-400">
             (click to {isQrActive || isBulkActive ? "collapse" : "expand"})
           </span>
         </summary>
@@ -669,53 +690,80 @@ export function PaymentsConsole({
         </div>
       </details>
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by merchant ref, transaction ID, reg ID, or name..."
-            className="w-full rounded-xl border border-slate-300 py-2 pr-3 pl-9 text-xs"
-          />
-        </div>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
-        >
-          <option value="all">All Statuses</option>
-          {PAYMENT_STATUSES.map((st) => (
-            <option key={st} value={st}>
-              {PAYMENT_STATUS_LABELS[st]}
-            </option>
+      {/* Quick Status Pills & Filters */}
+      <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0D0D0D] p-4">
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            { id: "all", label: "All Transactions" },
+            { id: "paid", label: "Paid" },
+            { id: "processing", label: "Needs Review" },
+            { id: "link_sent", label: "Link Sent" },
+            { id: "link_generated", label: "Link Generated" },
+            { id: "pending", label: "Pending" },
+            { id: "failed", label: "Failed" },
+          ].map((pill) => (
+            <button
+              key={pill.id}
+              type="button"
+              onClick={() => setStatusFilter(pill.id)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                statusFilter === pill.id
+                  ? "bg-[#FF5656] text-white"
+                  : "border border-white/10 bg-[#141414] text-zinc-300 hover:border-white/25 hover:text-white"
+              }`}
+            >
+              {pill.label}
+            </button>
           ))}
-        </select>
-        <button
-          type="button"
-          onClick={() => void loadPayments()}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Refresh
-        </button>
-        <button
-          type="button"
-          onClick={() => setShowCashModal(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-orange-500 px-3.5 py-2 text-xs font-bold text-white hover:opacity-95"
-        >
-          <UserPlus className="h-3.5 w-3.5" />
-          Add Cash Payment
-        </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative min-w-[220px] flex-1">
+            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-zinc-500" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by merchant ref, transaction ID, reg ID, or name..."
+              className="h-9 w-full rounded-xl border border-[#262626] bg-[#141414] pr-3 pl-9 text-xs text-white placeholder:text-zinc-500 focus:border-[#FF5656] focus:outline-none"
+            />
+          </div>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="h-9 rounded-xl border border-[#262626] bg-[#141414] px-3 text-xs text-white"
+          >
+            <option value="all">All Statuses</option>
+            {PAYMENT_STATUSES.map((st) => (
+              <option key={st} value={st}>
+                {PAYMENT_STATUS_LABELS[st]}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => void loadPayments()}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/15 bg-[#161616] px-3 text-xs font-semibold text-white hover:border-[#FF5656]/50"
+          >
+            <RefreshCw className="h-3.5 w-3.5 text-[#FF5656]" />
+            Refresh
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowCashModal(true)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-orange-500 px-3.5 text-xs font-bold text-white hover:opacity-95"
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            Add Cash Payment
+          </button>
+        </div>
       </div>
 
       {/* Payment Attempts Table */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#0D0D0D]">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+            <thead className="border-b border-[#1E1E1E] bg-[#141414] text-zinc-400">
               <tr>
                 <th className="px-4 py-3 font-semibold">Merchant Ref ID</th>
                 <th className="px-4 py-3 font-semibold">Participant</th>
@@ -726,47 +774,57 @@ export function PaymentsConsole({
                 <th className="px-4 py-3 text-right font-semibold">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#1E1E1E]">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center">
-                    <Loader2 className="mx-auto h-5 w-5 animate-spin text-indigo-600" />
+                  <td colSpan={7} className="px-4 py-8 text-center text-zinc-400">
+                    <Loader2 className="mx-auto h-5 w-5 animate-spin text-[#FF5656]" />
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={7} className="px-4 py-8 text-center text-zinc-400">
                     No payment records found.
                   </td>
                 </tr>
               ) : (
                 items.map((item) => (
-                  <tr key={item.payment_id} className="hover:bg-slate-50/60">
+                  <tr key={item.payment_id} className="hover:bg-white/[0.02]">
                     <td className="px-4 py-3">
-                      <p className="font-mono font-semibold text-slate-900">
+                      <p className="font-mono font-semibold text-white">
                         {item.merchant_reference_id}
                       </p>
-                      <p className="text-[11px] text-slate-500">Source: {item.source}</p>
+                      <p className="text-[11px] text-zinc-500">Source: {item.source}</p>
                     </td>
                     <td className="px-4 py-3">
-                      <p className="font-semibold text-slate-900">
+                      <p className="font-semibold text-white">
                         {item.participant?.full_name ?? "—"}
                       </p>
-                      <p className="font-mono text-[11px] text-slate-500">
-                        {item.participant?.registration_id ?? "—"}
-                      </p>
+                      {item.participant?.registration_id ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openRunnerDrawer(item.participant!.registration_id)
+                          }
+                          className="font-mono text-[11px] font-bold text-[#FF5656] hover:underline"
+                        >
+                          {item.participant.registration_id}
+                        </button>
+                      ) : (
+                        <p className="font-mono text-[11px] text-zinc-500">—</p>
+                      )}
                     </td>
-                    <td className="px-4 py-3 font-semibold text-slate-900">
+                    <td className="px-4 py-3 font-semibold tabular-nums text-white">
                       {formatInrFromPaise(item.amount)}
                     </td>
                     <td className="px-4 py-3">
                       <StatusBadge status={item.payment_status} />
                     </td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-slate-700">
+                    <td className="px-4 py-3 font-mono text-[11px] text-zinc-300">
                       <p>Txn: {item.transaction_id || "—"}</p>
                       {typeof item.raw_metadata?.submittedUtr === "string" &&
                         item.raw_metadata.submittedUtr && (
-                          <p className="font-semibold text-indigo-700">
+                          <p className="font-semibold text-[#FF5656]">
                             Runner UTR: {item.raw_metadata.submittedUtr}
                           </p>
                         )}
@@ -775,15 +833,15 @@ export function PaymentsConsole({
                           <button
                             type="button"
                             onClick={() => setScreenshotAttempt(item)}
-                            className="mt-1 inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 font-sans text-[10px] font-bold text-sky-900 hover:bg-sky-100"
+                            className="mt-1 inline-flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/15 px-2 py-0.5 font-sans text-[10px] font-bold text-sky-300 hover:bg-sky-500/25"
                           >
                             <ImageIcon className="h-3 w-3" />
                             View Screenshot
                           </button>
                         )}
-                      <p className="text-slate-500">Order: {item.provider_order_id || "—"}</p>
+                      <p className="text-zinc-500">Order: {item.provider_order_id || "—"}</p>
                     </td>
-                    <td className="px-4 py-3 text-slate-500">
+                    <td className="px-4 py-3 text-zinc-400">
                       {new Date(item.updated_at).toLocaleString("en-IN")}
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -807,7 +865,7 @@ export function PaymentsConsole({
                                   `Approved UPI QR payment screenshot & UTR (${utrVal || item.merchant_reference_id})`
                                 );
                               }}
-                              className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                              className="h-8 rounded-lg bg-emerald-600 px-2.5 text-[11px] font-semibold text-white hover:bg-emerald-500"
                             >
                               Approve &amp; Issue Pass
                             </button>
@@ -819,7 +877,7 @@ export function PaymentsConsole({
                             )}&format=png`}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25"
                             title="View generated Official Race Pass"
                           >
                             <Ticket className="h-3 w-3" />
@@ -841,7 +899,7 @@ export function PaymentsConsole({
                                   paymentStatus: item.payment_status,
                                 })
                               }
-                              className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/15 px-2.5 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/25"
                               title="Share retry payment link via WhatsApp, SMS, or Email"
                             >
                               <Send className="h-3 w-3" />
@@ -851,7 +909,7 @@ export function PaymentsConsole({
                         <button
                           type="button"
                           onClick={() => handleVerifyStatusApi(item.merchant_reference_id)}
-                          className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                          className="h-8 rounded-lg border border-white/15 bg-[#161616] px-2.5 text-[11px] font-medium text-zinc-200 hover:border-white/30"
                           title="Verify live payment status from Cashfree / Gateway API"
                         >
                           Sync Gateway
@@ -870,7 +928,7 @@ export function PaymentsConsole({
                             setManualLink(item.payment_link || "");
                             setManualReason("");
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-indigo-500/35 bg-indigo-500/15 px-2.5 text-[11px] font-semibold text-indigo-300 hover:bg-indigo-500/25"
                         >
                           <Wrench className="h-3 w-3" />
                           Update
@@ -886,7 +944,7 @@ export function PaymentsConsole({
                                 paymentStatus: item.payment_status,
                               })
                             }
-                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/25"
                             title="Delete uninterested participant"
                           >
                             <Trash2 className="h-3 w-3" />
@@ -1120,7 +1178,9 @@ export function PaymentsConsole({
         target={deleteTarget}
         onClose={() => setDeleteTarget(null)}
         onDeleted={(regId) => {
-          setMessage(`Removed participant ${regId} and associated payment records.`);
+          const msg = `Removed participant ${regId} and associated payment records.`;
+          setMessage(msg);
+          pushToast({ kind: "success", title: "Participant deleted", detail: msg });
           void loadPayments();
         }}
       />

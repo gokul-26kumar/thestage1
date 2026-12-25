@@ -6,7 +6,9 @@ import {
   type PackageType,
   type PaymentSource,
   type PaymentStatus,
+  type TShirtSize,
 } from "@/lib/constants";
+import { computeParticipantBreakdown } from "@/lib/admin/followups";
 import { getAppUrl, getPhonePeMode, getStorageMode } from "@/lib/env";
 import { generateMerchantReferenceId, generateRegistrationId } from "@/lib/ids";
 import { createStatusToken } from "@/lib/security/status-token";
@@ -700,19 +702,25 @@ export async function getDashboardKpis(): Promise<DashboardKpis> {
       totalRevenuePaise: revenue,
       remainingCapacity: Math.max(0, MAX_PARTICIPANTS - participants.length),
       maxCapacity: MAX_PARTICIPANTS,
+      breakdown: computeParticipantBreakdown(participants),
     };
   }
 
   const supabase = createSupabaseAdminClient();
   const { data, error } = await supabase
     .from("participants")
-    .select("payment_status, amount");
+    .select("payment_status, amount, package, tshirt_size");
 
   if (error) {
     throw new Error(`Failed to compute KPIs: ${error.message}`);
   }
 
-  const rows = (data ?? []) as Array<{ payment_status: PaymentStatus; amount: number }>;
+  const rows = (data ?? []) as Array<{
+    payment_status: PaymentStatus;
+    amount: number;
+    package: PackageType;
+    tshirt_size: TShirtSize;
+  }>;
   let paidCount = 0;
   let pendingCount = 0;
   let failedCount = 0;
@@ -739,6 +747,7 @@ export async function getDashboardKpis(): Promise<DashboardKpis> {
     totalRevenuePaise,
     remainingCapacity: Math.max(0, MAX_PARTICIPANTS - rows.length),
     maxCapacity: MAX_PARTICIPANTS,
+    breakdown: computeParticipantBreakdown(rows),
   };
 }
 
@@ -827,40 +836,45 @@ export async function listParticipants(
 }
 
 export async function getParticipantDetail(
-  participantId: string
+  participantIdOrRegId: string
 ): Promise<ParticipantWithAttempts | null> {
+  const cleanId = participantIdOrRegId.trim();
+  const isRegId = /^TS1-/i.test(cleanId);
+
   if (getStorageMode() === "memory") {
     const store = getMemoryStore();
-    const participant = store.participants.find(
-      (p) => p.participant_id === participantId
+    const participant = store.participants.find((p) =>
+      isRegId
+        ? p.registration_id.toUpperCase() === cleanId.toUpperCase()
+        : p.participant_id === cleanId
     );
     if (!participant) return null;
     const paymentAttempts = store.paymentAttempts
-      .filter((a) => a.participant_id === participantId)
+      .filter((a) => a.participant_id === participant.participant_id)
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
     return { participant, paymentAttempts };
   }
 
   const supabase = createSupabaseAdminClient();
-  const [{ data: participant, error: pErr }, { data: attempts, error: aErr }] =
-    await Promise.all([
-      supabase
-        .from("participants")
-        .select("*")
-        .eq("participant_id", participantId)
-        .maybeSingle(),
-      supabase
-        .from("payment_attempts")
-        .select("*")
-        .eq("participant_id", participantId)
-        .order("created_at", { ascending: false }),
-    ]);
+  let participantQuery = supabase.from("participants").select("*");
+  participantQuery = isRegId
+    ? participantQuery.eq("registration_id", cleanId.toUpperCase())
+    : participantQuery.eq("participant_id", cleanId);
 
+  const { data: participant, error: pErr } = await participantQuery.maybeSingle();
   if (pErr || !participant) return null;
+
+  const typedParticipant = participant as ParticipantRecord;
+  const { data: attempts, error: aErr } = await supabase
+    .from("payment_attempts")
+    .select("*")
+    .eq("participant_id", typedParticipant.participant_id)
+    .order("created_at", { ascending: false });
+
   if (aErr) throw new Error(`Failed to load payment attempts: ${aErr.message}`);
 
   return {
-    participant: participant as ParticipantRecord,
+    participant: typedParticipant,
     paymentAttempts: (attempts ?? []) as PaymentAttemptRecord[],
   };
 }
@@ -1393,6 +1407,10 @@ export async function listPaidParticipantsForReminders(): Promise<
       racePassGenerated: Boolean(meta.racePassGenerated || p.payment_status === "paid"),
       confirmationSentAt:
         typeof meta.confirmationSentAt === "string" ? meta.confirmationSentAt : null,
+      confirmationEmailSentAt:
+        typeof meta.confirmationEmailSentAt === "string"
+          ? meta.confirmationEmailSentAt
+          : null,
       reminderJan8SentAt:
         typeof meta.reminderJan8SentAt === "string" ? meta.reminderJan8SentAt : null,
       reminderJan9SentAt:
@@ -1557,4 +1575,42 @@ export async function deleteParticipantRecord(identifier: {
     deleted: typedParticipant,
     attemptsDeleted: typedAttempts.length,
   };
+}
+
+export async function deleteUnpaidParticipantsBulk(registrationIds: string[]): Promise<{
+  deleted: Array<{ participantId: string; registrationId: string; fullName: string }>;
+  skippedPaid: string[];
+  notFound: string[];
+}> {
+  const uniqueIds = Array.from(
+    new Set(registrationIds.map((id) => id.trim().toUpperCase()).filter(Boolean))
+  );
+
+  const deleted: Array<{ participantId: string; registrationId: string; fullName: string }> = [];
+  const skippedPaid: string[] = [];
+  const notFound: string[] = [];
+
+  for (const regId of uniqueIds) {
+    const detail = await getParticipantDetail(regId);
+    if (!detail) {
+      notFound.push(regId);
+      continue;
+    }
+    if (detail.participant.payment_status === "paid") {
+      skippedPaid.push(regId);
+      continue;
+    }
+    const res = await deleteParticipantRecord({ registrationId: regId });
+    if (res) {
+      deleted.push({
+        participantId: res.deleted.participant_id,
+        registrationId: res.deleted.registration_id,
+        fullName: res.deleted.full_name,
+      });
+    } else {
+      notFound.push(regId);
+    }
+  }
+
+  return { deleted, skippedPaid, notFound };
 }

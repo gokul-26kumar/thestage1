@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { MAX_PARTICIPANTS } from "@/lib/constants";
 import {
   deleteParticipantRecord,
+  deleteUnpaidParticipantsBulk,
   getParticipantDetail,
   listParticipants,
   writeAdminAuditLog,
@@ -18,7 +19,7 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const participantId = searchParams.get("id");
+  const participantId = searchParams.get("id") || searchParams.get("regId");
   if (participantId) {
     const detail = await getParticipantDetail(participantId);
     if (!detail) {
@@ -103,6 +104,7 @@ export async function DELETE(request: Request) {
   const { searchParams } = new URL(request.url);
   let participantId = searchParams.get("id")?.trim() || "";
   let registrationId = searchParams.get("registrationId")?.trim() || "";
+  let registrationIds: string[] = [];
   let reason = searchParams.get("reason")?.trim() || "";
 
   if (!participantId && !registrationId) {
@@ -110,20 +112,63 @@ export async function DELETE(request: Request) {
       const body = (await request.json()) as {
         participantId?: string;
         registrationId?: string;
+        registrationIds?: string[];
         reason?: string;
       };
       if (typeof body?.participantId === "string") participantId = body.participantId.trim();
       if (typeof body?.registrationId === "string")
         registrationId = body.registrationId.trim();
+      if (Array.isArray(body?.registrationIds)) {
+        registrationIds = body.registrationIds
+          .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+          .slice(0, 50);
+      }
       if (typeof body?.reason === "string") reason = body.reason.trim();
     } catch {
       // Optional JSON body
     }
   }
 
+  if (registrationIds.length > 0) {
+    try {
+      const bulkResult = await deleteUnpaidParticipantsBulk(registrationIds);
+      const finalReason =
+        reason ||
+        `Bulk removed ${bulkResult.deleted.length} unpaid/duplicate registration(s) from admin dashboard`;
+
+      await writeAdminAuditLog({
+        adminUserId: admin.userId,
+        adminEmail: admin.email,
+        action: "ADMIN_BULK_DELETE_PARTICIPANTS",
+        targetTable: "participants",
+        targetId: `bulk:${bulkResult.deleted.length}_removed`,
+        previousState: {
+          requestedIds: registrationIds,
+          deletedRegIds: bulkResult.deleted.map((d) => d.registrationId),
+          skippedPaid: bulkResult.skippedPaid,
+          notFound: bulkResult.notFound,
+        },
+        newState: null,
+        reason: finalReason,
+        ipAddress: getClientIp(request.headers),
+      });
+
+      return NextResponse.json({
+        ok: true,
+        bulk: true,
+        ...bulkResult,
+      });
+    } catch (err) {
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : "Failed bulk deleting participants." },
+        { status: 500 }
+      );
+    }
+  }
+
   if (!participantId && !registrationId) {
     return NextResponse.json(
-      { error: "Provide participantId or registrationId to delete." },
+      { error: "Provide participantId, registrationId, or registrationIds to delete." },
       { status: 400 }
     );
   }

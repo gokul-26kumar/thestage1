@@ -1,15 +1,8 @@
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { DashboardOverviewClient } from "@/components/admin/dashboard-overview-client";
-import {
-  getDashboardKpis,
-  listFollowUpPaymentAttempts,
-  listPaidParticipantsForReminders,
-  listPaymentAttempts,
-  listRecentAuditLogs,
-} from "@/lib/data/repository";
-import { getCashfreeCredentials, getPhonePeMode, getStorageMode } from "@/lib/env";
-import { getAutomatedChannelConfigStatus } from "@/lib/notifications/dispatch";
+import { loadDashboardSnapshot } from "@/lib/admin/dashboard-snapshot";
+import { getStorageMode } from "@/lib/env";
 import { requireAdminSession } from "@/lib/security/admin-guard";
 
 export const dynamic = "force-dynamic";
@@ -20,31 +13,19 @@ export default async function AdminDashboardPage() {
     redirect("/admin/login");
   }
 
-  const [
-    kpis,
-    auditLogs,
-    pendingVerifications,
-    recentPayments,
-    failedFollowUps,
-    paidParticipants,
-  ] = await Promise.all([
-    getDashboardKpis(),
-    listRecentAuditLogs(15),
-    listPaymentAttempts({ status: "processing", limit: 30 }),
-    listPaymentAttempts({ status: "all", limit: 15 }),
-    listFollowUpPaymentAttempts(40),
-    listPaidParticipantsForReminders(),
-  ]);
-
-  const paymentMode = getPhonePeMode();
-  const cashfreeEnv = getCashfreeCredentials()?.env ?? null;
-  const channelStatus = getAutomatedChannelConfigStatus();
+  const snapshot = await loadDashboardSnapshot();
 
   return (
     <AdminShell
       adminEmail={admin.email}
       title="Dashboard Overview"
-      subtitle="Live registration capacity, Cashfree Production payments, Race Pass issuance, verified revenue, and February 20, 2027 retention."
+      subtitle="Live registration capacity, Cashfree Production payments, Race Pass issuance, kit sizing, and February 20, 2027 retention."
+      badgeCounts={{
+        pendingProofs: snapshot.pendingVerifications.length,
+        unsentFollowUps: snapshot.failedFollowUps.filter(
+          (f) => typeof f.raw_metadata?.retryEmailSentAt !== "string"
+        ).length,
+      }}
     >
       {getStorageMode() === "memory" && (
         <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
@@ -56,19 +37,7 @@ export default async function AdminDashboardPage() {
         </div>
       )}
 
-      <DashboardOverviewClient
-        initialData={{
-          kpis,
-          auditLogs,
-          pendingVerifications,
-          recentPayments,
-          failedFollowUps,
-          paidParticipants,
-          channelStatus,
-          paymentMode,
-          cashfreeEnv,
-        }}
-      />
+      <DashboardOverviewClient initialData={snapshot} />
     </AdminShell>
   );
 }

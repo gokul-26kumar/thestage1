@@ -25,12 +25,17 @@ import {
   applyVerifiedPaymentTransition,
   createRegistrationRecord,
   deleteParticipantRecord,
+  deleteUnpaidParticipantsBulk,
   DuplicateUtrError,
   getParticipantDetail,
   getRemainingCapacitySummary,
   purgeExpiredParticipants,
   submitQrPaymentUtr,
 } from "../src/lib/data/repository";
+import {
+  annotateFollowUpDuplicates,
+  computeParticipantBreakdown,
+} from "../src/lib/admin/followups";
 import { ensureRacePassPdf, ensureRacePassPng } from "../src/lib/race-pass/service";
 import {
   qrUtrSubmissionSchema,
@@ -678,4 +683,125 @@ test("resolveBccAddress copies support@thestage1.com for participant emails and 
     true
   );
   assert.equal(isEmailRateLimitError("Invalid recipient"), false);
+});
+
+test("computeParticipantBreakdown & annotateFollowUpDuplicates track kits, categories, and paid duplicates", () => {
+  const breakdown = computeParticipantBreakdown([
+    { payment_status: "paid", amount: 79900, package: "5k", tshirt_size: "M" },
+    { payment_status: "paid", amount: 99900, package: "10k", tshirt_size: "L" },
+    { payment_status: "pending", amount: 99900, package: "10k", tshirt_size: "L" },
+  ]);
+  assert.equal(breakdown.categoryCounts.k5Paid, 1);
+  assert.equal(breakdown.categoryCounts.k10Paid, 1);
+  assert.equal(breakdown.categoryCounts.k10Pending, 1);
+  assert.equal(breakdown.tshirtCounts.M.paid, 1);
+  assert.equal(breakdown.tshirtCounts.L.paid, 1);
+  assert.equal(breakdown.tshirtCounts.L.pending, 1);
+
+  const followUps: PaymentAttemptWithParticipant[] = [
+    {
+      payment_id: "pay-1",
+      participant_id: "p-unpaid-1",
+      merchant_reference_id: "TS1PAY-1",
+      provider_order_id: null,
+      amount: 79900,
+      payment_status: "pending",
+      transaction_id: null,
+      payment_link: null,
+      source: "api",
+      raw_metadata: {},
+      created_at: "2026-12-25T10:00:00Z",
+      updated_at: "2026-12-25T10:00:00Z",
+      participant: {
+        registration_id: "TS1-DUP001",
+        full_name: "Runner Dup",
+        mobile: "9876500111",
+        whatsapp: "9876500111",
+        email: "dup@example.com",
+        package: "5k",
+      },
+    },
+    {
+      payment_id: "pay-2",
+      participant_id: "p-unpaid-2",
+      merchant_reference_id: "TS1PAY-2",
+      provider_order_id: null,
+      amount: 79900,
+      payment_status: "pending",
+      transaction_id: null,
+      payment_link: null,
+      source: "api",
+      raw_metadata: {},
+      created_at: "2026-12-25T10:05:00Z",
+      updated_at: "2026-12-25T10:05:00Z",
+      participant: {
+        registration_id: "TS1-DUP002",
+        full_name: "Runner Dup",
+        mobile: "9876500111",
+        whatsapp: "9876500111",
+        email: "dup@example.com",
+        package: "5k",
+      },
+    },
+  ];
+
+  const annotated = annotateFollowUpDuplicates(followUps, [
+    {
+      registration_id: "TS1-PAID99",
+      mobile: "9876500111",
+      whatsapp: "9876500111",
+      email: "dup@example.com",
+    },
+  ]);
+
+  assert.deepEqual(annotated[0]?.alreadyPaidRegIds, ["TS1-PAID99"]);
+  assert.equal(annotated[0]?.duplicatePendingCount, 2);
+});
+
+test("deleteUnpaidParticipantsBulk deletes unpaid rows and protects paid rows", async () => {
+  process.env.ALLOW_MEMORY_STORAGE = "true";
+  const unpaid = await createRegistrationRecord({
+    fullName: "Bulk Unpaid",
+    age: 26,
+    gender: "Male",
+    mobile: "9876547701",
+    whatsapp: "9876547701",
+    email: "bulkunpaid@example.com",
+    city: "Bengaluru",
+    emergencyContact: "9876547702",
+    tshirtSize: "M",
+    packageId: "5k",
+    privacyConsent: true,
+    turnstileToken: "",
+  });
+
+  const paid = await createRegistrationRecord({
+    fullName: "Bulk Paid Protected",
+    age: 27,
+    gender: "Female",
+    mobile: "9876547703",
+    whatsapp: "9876547703",
+    email: "bulkpaid@example.com",
+    city: "Bengaluru",
+    emergencyContact: "9876547704",
+    tshirtSize: "S",
+    packageId: "10k",
+    privacyConsent: true,
+    turnstileToken: "",
+  });
+  await applyVerifiedPaymentTransition({
+    merchantReferenceId: paid.paymentAttempt.merchant_reference_id,
+    newStatus: "paid",
+    transactionId: "TXN-PROTECTED-1",
+    metadata: { verificationSource: "test" },
+  });
+
+  const result = await deleteUnpaidParticipantsBulk([
+    unpaid.participant.registration_id,
+    paid.participant.registration_id,
+  ]);
+  assert.equal(result.deleted.length, 1);
+  assert.equal(result.deleted[0]?.registrationId, unpaid.participant.registration_id);
+  assert.deepEqual(result.skippedPaid, [paid.participant.registration_id]);
+  assert.ok(await getParticipantDetail(paid.participant.registration_id));
 });

@@ -20,6 +20,7 @@ import {
   buildWhatsAppUrl,
 } from "@/lib/admin/communications";
 import type { PaidParticipantReminderItem, ReminderStage } from "@/lib/types";
+import { useAdminUi } from "./admin-ui-context";
 
 interface ChannelStatus {
   emailConfigured: boolean;
@@ -70,6 +71,8 @@ export function EventRemindersPanel({
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmAutoSendOpen, setConfirmAutoSendOpen] = useState(false);
+  const { pushToast, openRunnerDrawer } = useAdminUi();
 
   const meta = STAGE_META[stage];
 
@@ -116,12 +119,14 @@ export function EventRemindersPanel({
       });
       const json = (await res.json()) as { error?: string; updatedCount?: number };
       if (!res.ok) throw new Error(json.error || "Failed marking reminder sent.");
-      setNotice(
-        `Marked ${meta.tabLabel} as sent for ${json.updatedCount ?? registrationIds.length} participant(s).`
-      );
+      const msg = `Marked ${meta.tabLabel} as sent for ${json.updatedCount ?? registrationIds.length} participant(s).`;
+      setNotice(msg);
+      pushToast({ kind: "success", title: "Reminder tracking updated", detail: msg });
       await onUpdated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed updating reminder status.");
+      const msg = err instanceof Error ? err.message : "Failed updating reminder status.";
+      setError(msg);
+      pushToast({ kind: "error", title: "Failed updating reminder", detail: msg });
     } finally {
       setBusyKey(null);
     }
@@ -146,14 +151,23 @@ export function EventRemindersPanel({
         sentEmail?: number;
         sentWhatsApp?: number;
         targeted?: number;
+        rateLimited?: boolean;
       };
       if (!res.ok) throw new Error(json.error || "Automated send failed.");
-      setNotice(
-        `Auto-dispatched ${json.sentEmail ?? 0} Email(s) and ${json.sentWhatsApp ?? 0} WhatsApp message(s) across ${json.targeted ?? 0} runner(s).`
-      );
+      if (json.rateLimited) {
+        const msg = `Dispatched ${json.sentEmail ?? 0} email(s) before Hostinger SMTP hit its 451 rate limit. Remaining unsent participants stay queued.`;
+        setError(msg);
+        pushToast({ kind: "error", title: "SMTP rate limit reached", detail: msg });
+      } else {
+        const msg = `Auto-dispatched ${json.sentEmail ?? 0} Email(s) and ${json.sentWhatsApp ?? 0} WhatsApp message(s) across ${json.targeted ?? 0} runner(s).`;
+        setNotice(msg);
+        pushToast({ kind: "success", title: "Reminders dispatched", detail: msg });
+      }
       await onUpdated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Automated dispatch failed.");
+      const msg = err instanceof Error ? err.message : "Automated dispatch failed.";
+      setError(msg);
+      pushToast({ kind: "error", title: "Automated dispatch failed", detail: msg });
     } finally {
       setBusyKey(null);
     }
@@ -214,8 +228,8 @@ export function EventRemindersPanel({
           {channelStatus?.emailConfigured || channelStatus?.whatsappConfigured ? (
             <button
               type="button"
-              disabled={busyKey === "auto-send" || filtered.length === 0}
-              onClick={() => void handleAutoSend([])}
+              disabled={busyKey === "auto-send" || unsentEmails.length === 0}
+              onClick={() => setConfirmAutoSendOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-orange-500 px-3.5 py-1.5 font-bold text-white hover:opacity-95 disabled:opacity-50"
             >
               {busyKey === "auto-send" ? (
@@ -223,7 +237,7 @@ export function EventRemindersPanel({
               ) : (
                 <Send className="h-3.5 w-3.5" />
               )}
-              Auto-Send Pending ({stage === "confirmation" ? "Confirm" : stage.toUpperCase()})
+              Auto-Send Pending ({unsentEmails.length})
             </button>
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#141414] px-3 py-1.5 text-[11px] text-zinc-400">
@@ -384,9 +398,13 @@ export function EventRemindersPanel({
                   <tr key={item.participant_id} className="hover:bg-[#141414]">
                     <td className="py-3 pr-4">
                       <p className="font-semibold text-white">{item.full_name}</p>
-                      <p className="font-mono text-[11px] text-zinc-400">
+                      <button
+                        type="button"
+                        onClick={() => openRunnerDrawer(item.registration_id)}
+                        className="font-mono text-[11px] font-semibold text-[#FF5656] hover:underline"
+                      >
                         {item.registration_id}
-                      </p>
+                      </button>
                     </td>
                     <td className="py-3 pr-4">
                       <p className="font-mono text-[11px] text-zinc-300">
@@ -464,6 +482,46 @@ export function EventRemindersPanel({
           </table>
         )}
       </div>
+
+      {confirmAutoSendOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          onClick={() => setConfirmAutoSendOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0D0D0D] p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-sm font-bold text-white">
+              Send {meta.tabLabel} to {unsentEmails.length} Pending Runner(s)?
+            </h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+              Emails dispatch via <span className="text-white">support@thestage1.com</span> with
+              automatic BCC copies. If Hostinger SMTP hits a rate limit, unsent participants stay
+              queued safely.
+            </p>
+            <div className="mt-5 flex justify-end gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setConfirmAutoSendOpen(false)}
+                className="rounded-xl border border-white/15 px-3.5 py-2 font-semibold text-zinc-300 hover:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmAutoSendOpen(false);
+                  void handleAutoSend([]);
+                }}
+                className="rounded-xl bg-gradient-to-r from-pink-500 to-orange-500 px-4 py-2 font-bold text-white"
+              >
+                Send Batch
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

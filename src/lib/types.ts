@@ -117,6 +117,24 @@ export interface QrPackagePaymentInfo {
   payeeName: string;
 }
 
+export interface DashboardBreakdown {
+  categoryCounts: {
+    k5Paid: number;
+    k10Paid: number;
+    k5RevenuePaise: number;
+    k10RevenuePaise: number;
+    k5Pending: number;
+    k10Pending: number;
+  };
+  tshirtCounts: Record<TShirtSize, { paid: number; pending: number }>;
+  emailHealth: {
+    paidTotal: number;
+    paidPassEmailed: number;
+    retryPendingTotal: number;
+    retryEmailed: number;
+  };
+}
+
 export interface DashboardKpis {
   totalRegistrations: number;
   paidRegistrations: number;
@@ -125,6 +143,7 @@ export interface DashboardKpis {
   totalRevenuePaise: number;
   remainingCapacity: number;
   maxCapacity: number;
+  breakdown?: DashboardBreakdown;
 }
 
 export interface ParticipantWithAttempts {
@@ -141,6 +160,8 @@ export interface PaymentAttemptWithParticipant extends PaymentAttemptRecord {
     email: string;
     package: PackageType;
   } | null;
+  alreadyPaidRegIds?: string[];
+  duplicatePendingCount?: number;
 }
 
 export type ReminderStage = "confirmation" | "jan8" | "jan9";
@@ -163,6 +184,7 @@ export interface PaidParticipantReminderItem {
   statusUrl: string;
   racePassGenerated: boolean;
   confirmationSentAt: string | null;
+  confirmationEmailSentAt?: string | null;
   reminderJan8SentAt: string | null;
   reminderJan9SentAt: string | null;
   lastReminderChannel: string | null;
