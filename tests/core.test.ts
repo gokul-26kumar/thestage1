@@ -46,7 +46,8 @@ import {
   signCashfreeWebhookPayload,
   verifyCashfreeWebhookSignature,
 } from "../src/lib/cashfree/client";
-import { isEmailRateLimitError, resolveBccAddress } from "../src/lib/notifications/dispatch";
+import { resolveBccAddress, isEmailRateLimitError } from "../src/lib/notifications/dispatch";
+import { collaborationPartners } from "../src/components/collaboration-partners";
 import { buildFormalRacePassEmail } from "../src/lib/notifications/race-pass-email";
 import { buildFormalRetryPaymentEmail } from "../src/lib/notifications/retry-payment-email";
 import {
@@ -804,4 +805,23 @@ test("deleteUnpaidParticipantsBulk deletes unpaid rows and protects paid rows", 
   assert.equal(result.deleted[0]?.registrationId, unpaid.participant.registration_id);
   assert.deepEqual(result.skippedPaid, [paid.participant.registration_id]);
   assert.ok(await getParticipantDetail(paid.participant.registration_id));
+});
+
+test("collaborationPartners matches exact order, local WebP assets, and intrinsic dimensions", () => {
+  assert.deepEqual(
+    collaborationPartners.map((p) => p.id),
+    ["beda-bro", "manipal-hospitals", "indian-police-tv"]
+  );
+  assert.deepEqual(
+    collaborationPartners.map((p) => p.logo),
+    [
+      "/images/partners/beda-bro.webp",
+      "/images/partners/manipal-hospitals.webp",
+      "/images/partners/indian-police-tv.webp",
+    ]
+  );
+  for (const partner of collaborationPartners) {
+    assert.ok(partner.width > 0 && partner.height > 0);
+    assert.ok(partner.alt.length > 0);
+  }
 });

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CollaborationPartners } from "@/components/collaboration-partners";
 import { EVENT_DETAILS } from "@/lib/constants";
 
 const EVENT_INSTAGRAM_URL =
@@ -96,6 +97,9 @@ export function SiteFooter() {
           </Link>
           .
         </p>
+
+        {/* Compact Official Collaboration Partners Strip */}
+        <CollaborationPartners variant="compact" />
 
         {/* Bottom Row: Client Copyright + Agency Credit */}
         <p className="w-full max-w-3xl border-t border-white/15 pt-5 text-xs leading-relaxed text-[#CBD5E1]">

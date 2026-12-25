@@ -21,6 +21,7 @@ import { GlitchLines } from "@/components/animations/glitch-reveal";
 import { HorizonGlow } from "@/components/animations/horizon-glow";
 import { PinnedMarathonStats } from "@/components/animations/pinned-marathon-stats";
 import { RaceJourneyStrip } from "@/components/animations/race-journey-strip";
+import { CollaborationPartners } from "@/components/collaboration-partners";
 import { CountdownTimer } from "@/components/countdown-timer";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNavbar } from "@/components/site-navbar";
@@ -206,7 +207,10 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* 2. Pinned Left Headline + Counting Marathon Stats */}
+        {/* 2. Official Collaboration Partners */}
+        <CollaborationPartners variant="full" />
+
+        {/* 3. Pinned Left Headline + Counting Marathon Stats */}
         <PinnedMarathonStats />
 
         {/* 3. Alternating Morning Sky Blue (#E0F2FE): Race Categories */}
