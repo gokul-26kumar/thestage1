@@ -30,7 +30,7 @@ const RACE_STAGES = [
   {
     code: "03",
     title: "5K & 10K\nFLAG-OFF",
-    body: "10 KM Timed Run flags off at 6:00 AM, followed by the 5 KM Community Run at 6:20 AM.",
+    body: "10 KM Fitness Run flags off at 6:00 AM, followed by the 5 KM Community Run at 6:20 AM.",
     icon: Flag,
     accent: "#FF5722",
   },

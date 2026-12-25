@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { MAX_PARTICIPANTS } from "@/lib/constants";
 import {
+  deleteParticipantRecord,
   getParticipantDetail,
   listParticipants,
   writeAdminAuditLog,
@@ -88,6 +89,85 @@ export async function GET(request: Request) {
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to load participants." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  const admin = await requireAdminSession();
+  if (!admin) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  let participantId = searchParams.get("id")?.trim() || "";
+  let registrationId = searchParams.get("registrationId")?.trim() || "";
+  let reason = searchParams.get("reason")?.trim() || "";
+
+  if (!participantId && !registrationId) {
+    try {
+      const body = (await request.json()) as {
+        participantId?: string;
+        registrationId?: string;
+        reason?: string;
+      };
+      if (typeof body?.participantId === "string") participantId = body.participantId.trim();
+      if (typeof body?.registrationId === "string")
+        registrationId = body.registrationId.trim();
+      if (typeof body?.reason === "string") reason = body.reason.trim();
+    } catch {
+      // Optional JSON body
+    }
+  }
+
+  if (!participantId && !registrationId) {
+    return NextResponse.json(
+      { error: "Provide participantId or registrationId to delete." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const result = await deleteParticipantRecord({ participantId, registrationId });
+    if (!result) {
+      return NextResponse.json({ error: "Participant not found." }, { status: 404 });
+    }
+
+    const finalReason =
+      reason || "Participant removed from admin dashboard (not interested)";
+
+    await writeAdminAuditLog({
+      adminUserId: admin.userId,
+      adminEmail: admin.email,
+      action: "ADMIN_DELETE_PARTICIPANT",
+      targetTable: "participants",
+      targetId: result.deleted.registration_id,
+      previousState: {
+        participantId: result.deleted.participant_id,
+        registrationId: result.deleted.registration_id,
+        fullName: result.deleted.full_name,
+        package: result.deleted.package,
+        paymentStatus: result.deleted.payment_status,
+        amountPaise: result.deleted.amount,
+        attemptsDeleted: result.attemptsDeleted,
+      },
+      newState: null,
+      reason: finalReason,
+      ipAddress: getClientIp(request.headers),
+    });
+
+    return NextResponse.json({
+      ok: true,
+      deleted: {
+        participantId: result.deleted.participant_id,
+        registrationId: result.deleted.registration_id,
+        fullName: result.deleted.full_name,
+      },
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Failed deleting participant." },
       { status: 500 }
     );
   }

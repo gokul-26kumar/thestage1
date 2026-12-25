@@ -90,7 +90,7 @@ export function EventEstimationCalculator({
                 },
                 {
                   id: "10k" as const,
-                  label: "10 KM Timed Run Only (₹999 / runner)",
+                  label: "10 KM Fitness Run Only (₹999 / runner)",
                 },
                 {
                   id: "both" as const,

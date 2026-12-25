@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Download, Eye, FileText, ImageIcon, Loader2, Search, Send, Ticket, UserPlus, X } from "lucide-react";
+import { Download, Eye, FileText, ImageIcon, Loader2, Search, Send, Ticket, Trash2, UserPlus, X } from "lucide-react";
 import {
   formatInrFromPaise,
   PACKAGES,
@@ -12,6 +12,10 @@ import {
 import type { ParticipantRecord, ParticipantWithAttempts } from "@/lib/types";
 import { StatusBadge } from "@/components/status-badge";
 import { CashParticipantModal } from "./cash-participant-modal";
+import {
+  DeleteParticipantModal,
+  type DeleteParticipantTarget,
+} from "./delete-participant-modal";
 import {
   SharePaymentLinkModal,
   type ShareLinkTarget,
@@ -36,6 +40,7 @@ export function ParticipantsConsole() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [showCashModal, setShowCashModal] = useState(false);
   const [shareTarget, setShareTarget] = useState<ShareLinkTarget | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteParticipantTarget | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
   const buildQuery = useCallback(
@@ -334,6 +339,21 @@ export function ParticipantsConsole() {
                           <Eye className="h-3.5 w-3.5" />
                           View
                         </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDeleteTarget({
+                              participantId: p.participant_id,
+                              registrationId: p.registration_id,
+                              fullName: p.full_name,
+                              paymentStatus: p.payment_status,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                          title="Delete participant"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -383,13 +403,34 @@ export function ParticipantsConsole() {
                   </p>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedDetail(null)}
-                className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                {selectedDetail && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = selectedDetail.participant;
+                      setSelectedDetail(null);
+                      setDeleteTarget({
+                        participantId: target.participant_id,
+                        registrationId: target.registration_id,
+                        fullName: target.full_name,
+                        paymentStatus: target.payment_status,
+                      });
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete Runner
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedDetail(null)}
+                  className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
             </div>
 
             {detailLoading ? (
@@ -555,6 +596,11 @@ export function ParticipantsConsole() {
         target={shareTarget}
         onClose={() => setShareTarget(null)}
         onShared={() => setReloadTick((prev) => prev + 1)}
+      />
+      <DeleteParticipantModal
+        target={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={() => setReloadTick((prev) => prev + 1)}
       />
     </div>
   );

@@ -46,7 +46,7 @@ export async function renderRacePassPngBuffer(
   const assets = loadPassAssets();
   const participantName = participant.full_name.trim().toUpperCase();
   const categoryShort = participant.package === "10k" ? "10 KM" : "5 KM";
-  const categoryFull = participant.package === "10k" ? "10 KM TIMED RUN" : "5 KM FITNESS RUN";
+  const categoryFull = participant.package === "10k" ? "10 KM FITNESS RUN" : "5 KM FITNESS RUN";
   const nameBottomFontSize =
     participantName.length > 24 ? 21 : participantName.length > 16 ? 25 : 29;
   const nameHeroFontSize =

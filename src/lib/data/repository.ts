@@ -1451,3 +1451,110 @@ export async function listPaidParticipantsForReminders(): Promise<
     buildRow(p, attemptByParticipant.get(p.participant_id) ?? null)
   );
 }
+
+export async function deleteParticipantRecord(identifier: {
+  participantId?: string;
+  registrationId?: string;
+}): Promise<{
+  deleted: ParticipantRecord;
+  attemptsDeleted: number;
+} | null> {
+  const cleanParticipantId = identifier.participantId?.trim() || "";
+  const cleanRegId = identifier.registrationId?.trim().toUpperCase() || "";
+  if (!cleanParticipantId && !cleanRegId) return null;
+
+  if (getStorageMode() === "memory") {
+    const store = getMemoryStore();
+    const index = store.participants.findIndex((p) =>
+      cleanParticipantId
+        ? p.participant_id === cleanParticipantId
+        : p.registration_id.toUpperCase() === cleanRegId
+    );
+    if (index === -1) return null;
+
+    const deleted = store.participants[index]!;
+    store.participants.splice(index, 1);
+
+    const beforeCount = store.paymentAttempts.length;
+    store.paymentAttempts = store.paymentAttempts.filter(
+      (a) => a.participant_id !== deleted.participant_id
+    );
+    const attemptsDeleted = beforeCount - store.paymentAttempts.length;
+
+    const globalPassCache = (globalThis as typeof globalThis & {
+      __stage1RacePassCache?: Map<string, Buffer>;
+    }).__stage1RacePassCache;
+    globalPassCache?.delete(deleted.registration_id);
+
+    return { deleted, attemptsDeleted };
+  }
+
+  const supabase = createSupabaseAdminClient();
+  let query = supabase.from("participants").select("*");
+  query = cleanParticipantId
+    ? query.eq("participant_id", cleanParticipantId)
+    : query.eq("registration_id", cleanRegId);
+
+  const { data: participant, error: pErr } = await query.maybeSingle();
+  if (pErr) {
+    throw new Error(`Failed looking up participant to delete: ${pErr.message}`);
+  }
+  if (!participant) return null;
+
+  const typedParticipant = participant as ParticipantRecord;
+  const { data: attempts } = await supabase
+    .from("payment_attempts")
+    .select("payment_id, raw_metadata")
+    .eq("participant_id", typedParticipant.participant_id);
+
+  const typedAttempts = (attempts ?? []) as Array<{
+    payment_id: string;
+    raw_metadata?: Record<string, unknown>;
+  }>;
+
+  const { error: delAttemptsErr } = await supabase
+    .from("payment_attempts")
+    .delete()
+    .eq("participant_id", typedParticipant.participant_id);
+
+  if (delAttemptsErr) {
+    throw new Error(
+      `Failed deleting participant payment attempts: ${delAttemptsErr.message}`
+    );
+  }
+
+  const { error: delParticipantErr } = await supabase
+    .from("participants")
+    .delete()
+    .eq("participant_id", typedParticipant.participant_id);
+
+  if (delParticipantErr) {
+    throw new Error(`Failed deleting participant: ${delParticipantErr.message}`);
+  }
+
+  // Best-effort cleanup of stored Race Pass PNGs and uploaded QR screenshots
+  const regId = typedParticipant.registration_id;
+  await supabase.storage
+    .from("race-passes")
+    .remove([`passes/${regId}.png`, `passes/${regId}-v2.png`])
+    .catch(() => {});
+
+  const proofPaths = typedAttempts
+    .map((a) =>
+      a.raw_metadata && typeof a.raw_metadata.paymentScreenshotPath === "string"
+        ? a.raw_metadata.paymentScreenshotPath.trim()
+        : ""
+    )
+    .filter(Boolean);
+  if (proofPaths.length > 0) {
+    await supabase.storage
+      .from("payment-proofs")
+      .remove(proofPaths)
+      .catch(() => {});
+  }
+
+  return {
+    deleted: typedParticipant,
+    attemptsDeleted: typedAttempts.length,
+  };
+}

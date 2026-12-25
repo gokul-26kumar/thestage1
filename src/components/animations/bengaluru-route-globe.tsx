@@ -18,7 +18,7 @@ interface PinDef {
 const PINS: PinDef[] = [
   { label: "MES GROUND • BENGALURU", latDeg: 13.0, lonDeg: 77.57, color: "#FF5722" },
   { label: "5 KM ROUTE", latDeg: 28.61, lonDeg: 77.21, color: "#10B981" },
-  { label: "10 KM TIMED", latDeg: 1.35, lonDeg: 103.82, color: "#38BDF8" },
+  { label: "10 KM FITNESS", latDeg: 1.35, lonDeg: 103.82, color: "#38BDF8" },
 ];
 
 const ARCS: Array<[number, number]> = [

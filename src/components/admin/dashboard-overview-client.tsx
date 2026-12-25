@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Send,
   Ticket,
+  Trash2,
   UserPlus,
   X,
   XCircle,
@@ -25,6 +26,10 @@ import type {
 } from "@/lib/types";
 import { StatusBadge } from "@/components/status-badge";
 import { CashParticipantModal } from "./cash-participant-modal";
+import {
+  DeleteParticipantModal,
+  type DeleteParticipantTarget,
+} from "./delete-participant-modal";
 import { EventEstimationCalculator } from "./event-estimation-calculator";
 import { EventRemindersPanel } from "./event-reminders-panel";
 import {
@@ -78,6 +83,7 @@ export function DashboardOverviewClient({
   );
   const [showCashModal, setShowCashModal] = useState(false);
   const [shareTarget, setShareTarget] = useState<ShareLinkTarget | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteParticipantTarget | null>(null);
 
   const refreshDashboard = useCallback(async (quiet = false) => {
     if (!quiet) setRefreshing(true);
@@ -446,7 +452,7 @@ export function DashboardOverviewClient({
                     <th className="py-2.5 pr-3 font-semibold">Package</th>
                     <th className="py-2.5 pr-3 font-semibold">Txn / UTR</th>
                     <th className="py-2.5 pr-3 font-semibold">Status</th>
-                    <th className="py-2.5 pr-3 text-right font-semibold">Race Pass</th>
+                    <th className="py-2.5 pr-3 text-right font-semibold">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#1E1E1E]">
@@ -477,39 +483,58 @@ export function DashboardOverviewClient({
                           <StatusBadge status={item.payment_status} />
                         </td>
                         <td className="py-3 pr-3 text-right">
-                          {item.payment_status === "paid" && regId ? (
-                            <a
-                              href={`/api/race-pass?ref=${encodeURIComponent(
-                                regId
-                              )}&format=png`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25"
-                            >
-                              <Ticket className="h-3 w-3" />
-                              View Pass
-                            </a>
-                          ) : regId && item.participant ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setShareTarget({
-                                  registrationId: regId,
-                                  fullName: item.participant!.full_name,
-                                  mobile: item.participant!.mobile,
-                                  whatsapp: item.participant!.whatsapp,
-                                  email: item.participant!.email,
-                                  paymentStatus: item.payment_status,
-                                })
-                              }
-                              className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/25"
-                            >
-                              <Send className="h-3 w-3" />
-                              Share Pay Link
-                            </button>
-                          ) : (
-                            <span className="text-[11px] text-zinc-500">Pending</span>
-                          )}
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            {item.payment_status === "paid" && regId ? (
+                              <a
+                                href={`/api/race-pass?ref=${encodeURIComponent(
+                                  regId
+                                )}&format=png`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25"
+                              >
+                                <Ticket className="h-3 w-3" />
+                                View Pass
+                              </a>
+                            ) : regId && item.participant ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setShareTarget({
+                                    registrationId: regId,
+                                    fullName: item.participant!.full_name,
+                                    mobile: item.participant!.mobile,
+                                    whatsapp: item.participant!.whatsapp,
+                                    email: item.participant!.email,
+                                    paymentStatus: item.payment_status,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/25"
+                              >
+                                <Send className="h-3 w-3" />
+                                Share Pay Link
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-zinc-500">Pending</span>
+                            )}
+                            {regId && item.participant && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDeleteTarget({
+                                    participantId: item.participant_id,
+                                    registrationId: regId,
+                                    fullName: item.participant!.full_name,
+                                    paymentStatus: item.payment_status,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/25"
+                                title="Remove uninterested participant"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -609,23 +634,41 @@ export function DashboardOverviewClient({
                         <StatusBadge status={item.payment_status} />
                       </td>
                       <td className="py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setShareTarget({
-                              registrationId: p.registration_id,
-                              fullName: p.full_name,
-                              mobile: p.mobile,
-                              whatsapp: p.whatsapp,
-                              email: p.email,
-                              paymentStatus: item.payment_status,
-                            })
-                          }
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-1.5 text-[11px] font-bold text-black hover:bg-amber-400"
-                        >
-                          <Send className="h-3 w-3" />
-                          Share via WA / SMS / Mail
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShareTarget({
+                                registrationId: p.registration_id,
+                                fullName: p.full_name,
+                                mobile: p.mobile,
+                                whatsapp: p.whatsapp,
+                                email: p.email,
+                                paymentStatus: item.payment_status,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-1.5 text-[11px] font-bold text-black hover:bg-amber-400"
+                          >
+                            <Send className="h-3 w-3" />
+                            Share via WA / SMS / Mail
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDeleteTarget({
+                                participantId: item.participant_id,
+                                registrationId: p.registration_id,
+                                fullName: p.full_name,
+                                paymentStatus: item.payment_status,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-xl border border-rose-500/35 bg-rose-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/25"
+                            title="Remove uninterested participant"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            Remove
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -712,6 +755,14 @@ export function DashboardOverviewClient({
         target={shareTarget}
         onClose={() => setShareTarget(null)}
         onShared={() => void refreshDashboard(true)}
+      />
+      <DeleteParticipantModal
+        target={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={(regId) => {
+          setFeedback(`Removed participant ${regId} and updated capacity.`);
+          void refreshDashboard(true);
+        }}
       />
     </div>
   );

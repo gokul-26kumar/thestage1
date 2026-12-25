@@ -28,6 +28,10 @@ import type { PaymentAttemptWithParticipant, QrPaymentConfig } from "@/lib/types
 import { StatusBadge } from "@/components/status-badge";
 import { CashParticipantModal } from "./cash-participant-modal";
 import {
+  DeleteParticipantModal,
+  type DeleteParticipantTarget,
+} from "./delete-participant-modal";
+import {
   SharePaymentLinkModal,
   type ShareLinkTarget,
 } from "./share-payment-link-modal";
@@ -76,6 +80,7 @@ export function PaymentsConsole({
   const [savingManual, setSavingManual] = useState(false);
   const [showCashModal, setShowCashModal] = useState(false);
   const [shareTarget, setShareTarget] = useState<ShareLinkTarget | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteParticipantTarget | null>(null);
 
   // Dual-package QR payment settings state
   const [qrConfig, setQrConfig] = useState<QrPaymentConfig | null>(null);
@@ -870,6 +875,23 @@ export function PaymentsConsole({
                           <Wrench className="h-3 w-3" />
                           Update
                         </button>
+                        {item.participant?.registration_id && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDeleteTarget({
+                                participantId: item.participant_id,
+                                registrationId: item.participant!.registration_id,
+                                fullName: item.participant!.full_name,
+                                paymentStatus: item.payment_status,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                            title="Delete uninterested participant"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -1093,6 +1115,14 @@ export function PaymentsConsole({
         target={shareTarget}
         onClose={() => setShareTarget(null)}
         onShared={() => void loadPayments()}
+      />
+      <DeleteParticipantModal
+        target={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={(regId) => {
+          setMessage(`Removed participant ${regId} and associated payment records.`);
+          void loadPayments();
+        }}
       />
     </div>
   );

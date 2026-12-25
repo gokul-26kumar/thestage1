@@ -35,7 +35,7 @@ const MARATHON_STATS: StatDef[] = [
     format: (v) => `${v.toFixed(1)} KM`,
     initialText: "0.0 KM",
     finalText: "10.0 KM",
-    caption: "Timed endurance route • ₹999 all-inclusive",
+    caption: "10 KM fitness route • ₹999 all-inclusive",
   },
   {
     id: "fivek",

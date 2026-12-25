@@ -56,7 +56,7 @@ export function StructuredData({ faqs }: { faqs: FaqEntry[] }) {
         "@id": "https://thestage1.com/#event",
         name: `${EVENT_DETAILS.brandName} — ${EVENT_DETAILS.eventTitle}`,
         description:
-          "Morning community marathon at MES Ground, Bengaluru with 5 KM Fun Run (INR 799) and 10 KM Timed Endurance Run (INR 999) including T-Shirt, Race Bib, Finisher Medal, Certificate, and Refreshments.",
+          "Morning community marathon at MES Ground, Bengaluru with 5 KM Fun Run (INR 799) and 10 KM Fitness Run (INR 999) including T-Shirt, Race Bib, Finisher Medal, Certificate, and Refreshments.",
         startDate: EVENT_DETAILS.eventIsoDate,
         eventStatus: "https://schema.org/EventScheduled",
         eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",

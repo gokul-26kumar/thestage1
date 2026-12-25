@@ -20,11 +20,13 @@ import {
   stripDangerousKeys,
 } from "../src/lib/security/prototype-guard";
 import { mapPhonePeOrderState } from "../src/lib/phonepe/client";
-import { DATA_RETENTION_UNTIL_ISO } from "../src/lib/constants";
+import { DATA_RETENTION_UNTIL_ISO, PACKAGES } from "../src/lib/constants";
 import {
   applyVerifiedPaymentTransition,
   createRegistrationRecord,
+  deleteParticipantRecord,
   DuplicateUtrError,
+  getParticipantDetail,
   getRemainingCapacitySummary,
   purgeExpiredParticipants,
   submitQrPaymentUtr,
@@ -561,4 +563,37 @@ test("worker option sanitizer blocks inherited Object.prototype gadgets and unsa
   assert.equal(valid.filename, "trusted-worker.js");
   assert.deepEqual(valid.execArgv, ["--max-old-space-size=512"]);
   assert.equal(valid.resourceLimits?.maxOldGenerationSizeMb, 512);
+});
+
+test("deleteParticipantRecord removes participant and attempts, and 10k uses Fitness Run", async () => {
+  process.env.STORAGE_MODE = "memory";
+  assert.ok(PACKAGES["10k"].description.toLowerCase().includes("fitness run"));
+
+  const created = await createRegistrationRecord({
+    fullName: "Uninterested Runner",
+    age: 31,
+    gender: "Female",
+    mobile: "9876548899",
+    whatsapp: "9876548899",
+    email: "uninterested@example.com",
+    city: "Bengaluru",
+    emergencyContact: "9876548800",
+    tshirtSize: "L",
+    packageId: "10k",
+    privacyConsent: true,
+    turnstileToken: "",
+  });
+
+  const before = await getParticipantDetail(created.participant.participant_id);
+  assert.ok(before);
+
+  const deleted = await deleteParticipantRecord({
+    participantId: created.participant.participant_id,
+  });
+  assert.ok(deleted);
+  assert.equal(deleted.deleted.registration_id, created.participant.registration_id);
+  assert.equal(deleted.attemptsDeleted, 1);
+
+  const after = await getParticipantDetail(created.participant.participant_id);
+  assert.equal(after, null);
 });

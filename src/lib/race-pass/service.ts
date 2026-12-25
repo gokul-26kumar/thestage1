@@ -173,7 +173,7 @@ export async function ensureRacePassPng(params: {
   }
 
   const regId = participant.registration_id;
-  const objectPath = `passes/${regId}.png`;
+  const objectPath = `passes/${regId}-v2.png`;
 
   if (getStorageMode() === "memory") {
     const cache = getMemoryPassCache();

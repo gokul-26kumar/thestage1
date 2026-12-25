@@ -47,7 +47,7 @@ export const PACKAGES = {
     distanceTag: "10 KM",
     amountPaise: 99900,
     amountInr: 999,
-    description: "10 KM timed endurance run • T-Shirt, Race Bib, Finisher Medal, Certificate & Refreshments inclusive.",
+    description: "10 KM fitness run • T-Shirt, Race Bib, Finisher Medal, Certificate & Refreshments inclusive.",
   },
 } as const;
 
