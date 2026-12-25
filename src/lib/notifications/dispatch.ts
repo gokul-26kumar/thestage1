@@ -17,6 +17,24 @@ export interface EmailAttachmentInput {
 
 const DEFAULT_FROM_ADDRESS = "THE STAGE 1 <support@thestage1.com>";
 const DEFAULT_REPLY_TO = "support@thestage1.com";
+const DEFAULT_BCC_ADDRESS = "support@thestage1.com";
+
+export function resolveBccAddress(
+  toEmail: string,
+  fallbackBcc?: string
+): string | undefined {
+  const raw =
+    process.env.MAIL_BCC_EMAIL?.trim() ||
+    fallbackBcc?.trim() ||
+    DEFAULT_BCC_ADDRESS;
+  if (!raw || raw.toLowerCase() === "off" || raw.toLowerCase() === "none") {
+    return undefined;
+  }
+  if (raw.toLowerCase() === toEmail.trim().toLowerCase()) {
+    return undefined;
+  }
+  return raw;
+}
 
 function getSmtpConfig() {
   const pass = process.env.SMTP_PASS?.trim() || "";
@@ -84,9 +102,11 @@ export async function sendAutomatedEmail(params: {
         },
       });
 
+      const bccEmail = resolveBccAddress(params.to, smtp.user);
       await transporter.sendMail({
         from: smtp.fromEmail,
         to: params.to.trim(),
+        ...(bccEmail ? { bcc: bccEmail } : {}),
         replyTo: params.replyTo || DEFAULT_REPLY_TO,
         subject: params.subject,
         text: params.text,
@@ -123,6 +143,7 @@ export async function sendAutomatedEmail(params: {
   }
 
   try {
+    const bccEmail = resolveBccAddress(params.to);
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -132,6 +153,7 @@ export async function sendAutomatedEmail(params: {
       body: JSON.stringify({
         from: resend.fromEmail,
         to: [params.to.trim()],
+        ...(bccEmail ? { bcc: [bccEmail] } : {}),
         reply_to: params.replyTo || DEFAULT_REPLY_TO,
         subject: params.subject,
         text: params.text,
