@@ -12,6 +12,7 @@ import {
 } from "@/lib/data/repository";
 import {
   getAutomatedChannelConfigStatus,
+  isEmailRateLimitError,
   sendAutomatedWhatsAppText,
 } from "@/lib/notifications/dispatch";
 import { dispatchRetryPaymentEmail } from "@/lib/notifications/retry-payment-email";
@@ -74,6 +75,7 @@ export async function POST(request: Request) {
       const followUps = await listFollowUpPaymentAttempts(100);
       let sentCount = 0;
       let skippedCount = 0;
+      let rateLimited = false;
       const errors: string[] = [];
 
       for (const item of followUps) {
@@ -107,7 +109,12 @@ export async function POST(request: Request) {
         if (emailRes.sent) {
           sentCount += 1;
         } else {
-          errors.push(`${regId}: ${emailRes.error || "Email failed"}`);
+          const errMsg = emailRes.error || "Email failed";
+          errors.push(`${regId}: ${errMsg}`);
+          if (isEmailRateLimitError(errMsg)) {
+            rateLimited = true;
+            break;
+          }
         }
       }
 
@@ -121,6 +128,7 @@ export async function POST(request: Request) {
           targeted: followUps.length,
           sentCount,
           skippedCount,
+          rateLimited,
           errorCount: errors.length,
         },
         reason: `Sent retry payment links via support@thestage1.com to ${sentCount} pending/failed participant(s)`,
@@ -133,6 +141,7 @@ export async function POST(request: Request) {
         targeted: followUps.length,
         sentCount,
         skippedCount,
+        rateLimited,
         errors: errors.slice(0, 10),
         channelStatus,
       });

@@ -9,6 +9,7 @@ import {
 } from "@/lib/data/repository";
 import {
   getAutomatedChannelConfigStatus,
+  isEmailRateLimitError,
   sendAutomatedEmail,
   sendAutomatedWhatsAppText,
 } from "@/lib/notifications/dispatch";
@@ -199,6 +200,7 @@ export async function POST(request: Request) {
 
     let sentEmail = 0;
     let sentWhatsApp = 0;
+    let emailRateLimited = false;
     const errors: string[] = [];
 
     for (const item of targets) {
@@ -214,7 +216,7 @@ export async function POST(request: Request) {
 
       let anySucceeded = false;
 
-      if (channelStatus.emailConfigured && item.email) {
+      if (channelStatus.emailConfigured && item.email && !emailRateLimited) {
         if (parsed.data.stage === "confirmation") {
           const passOutcome = await ensureRacePassPng({
             registrationId: item.registration_id,
@@ -231,6 +233,9 @@ export async function POST(request: Request) {
               anySucceeded = true;
             } else if (passEmailRes.reason) {
               errors.push(`${item.registration_id} (Race Pass Email): ${passEmailRes.reason}`);
+              if (isEmailRateLimitError(passEmailRes.reason)) {
+                emailRateLimited = true;
+              }
             }
           } else {
             errors.push(`${item.registration_id}: Race Pass could not be generated.`);
@@ -246,6 +251,9 @@ export async function POST(request: Request) {
             anySucceeded = true;
           } else if (res.error) {
             errors.push(`${item.registration_id} (Email): ${res.error}`);
+            if (isEmailRateLimitError(res.error)) {
+              emailRateLimited = true;
+            }
           }
         }
       }
@@ -293,6 +301,7 @@ export async function POST(request: Request) {
       targeted: targets.length,
       sentEmail,
       sentWhatsApp,
+      rateLimited: emailRateLimited,
       errors: errors.slice(0, 10),
       channelStatus,
     });

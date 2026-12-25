@@ -182,6 +182,8 @@ export function DashboardOverviewClient({
         bulk?: boolean;
         sentCount?: number;
         skippedCount?: number;
+        rateLimited?: boolean;
+        errors?: string[];
         autoSendResult?: { sent: boolean; detail?: string } | null;
       };
       if (!res.ok) {
@@ -189,9 +191,15 @@ export function DashboardOverviewClient({
         return;
       }
       if (json.bulk) {
-        setFeedback(
-          `Emailed payment links from support@thestage1.com to ${json.sentCount ?? 0} pending runner(s) (${json.skippedCount ?? 0} skipped).`
-        );
+        if (json.rateLimited) {
+          setError(
+            `Sent ${json.sentCount ?? 0} email(s) before Hostinger SMTP hit its new-domain rate limit (451 4.7.1). Remaining unsent runners are still queued — click again after the cooldown.`
+          );
+        } else {
+          setFeedback(
+            `Emailed payment links from support@thestage1.com to ${json.sentCount ?? 0} pending runner(s) (${json.skippedCount ?? 0} skipped).`
+          );
+        }
       } else if (json.autoSendResult?.sent) {
         setFeedback(json.autoSendResult.detail || "Payment link email sent.");
       } else {

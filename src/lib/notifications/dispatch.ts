@@ -36,6 +36,12 @@ export function resolveBccAddress(
   return raw;
 }
 
+export function isEmailRateLimitError(message?: string | null): boolean {
+  if (!message) return false;
+  const lower = message.toLowerCase();
+  return lower.includes("451") || lower.includes("rate limit") || lower.includes("too many");
+}
+
 function getSmtpConfig() {
   const pass = process.env.SMTP_PASS?.trim() || "";
   if (!pass) return null;

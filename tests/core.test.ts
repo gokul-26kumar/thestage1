@@ -41,7 +41,7 @@ import {
   signCashfreeWebhookPayload,
   verifyCashfreeWebhookSignature,
 } from "../src/lib/cashfree/client";
-import { resolveBccAddress } from "../src/lib/notifications/dispatch";
+import { isEmailRateLimitError, resolveBccAddress } from "../src/lib/notifications/dispatch";
 import { buildFormalRacePassEmail } from "../src/lib/notifications/race-pass-email";
 import { buildFormalRetryPaymentEmail } from "../src/lib/notifications/retry-payment-email";
 import {
@@ -673,4 +673,9 @@ test("buildFormalRetryPaymentEmail renders formal subject, CTA link, and safe HT
 test("resolveBccAddress copies support@thestage1.com for participant emails and skips self-BCC", () => {
   assert.equal(resolveBccAddress("runner@example.com"), "support@thestage1.com");
   assert.equal(resolveBccAddress("SUPPORT@thestage1.com"), undefined);
+  assert.equal(
+    isEmailRateLimitError("Message failed: 451 4.7.1 Sender domain is newly registered: rate limited, try again later"),
+    true
+  );
+  assert.equal(isEmailRateLimitError("Invalid recipient"), false);
 });
