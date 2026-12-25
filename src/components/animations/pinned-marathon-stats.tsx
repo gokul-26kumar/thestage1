@@ -207,9 +207,9 @@ export function PinnedMarathonStats() {
   return (
     <section
       id="about-stats"
-      className="relative z-30 border-y border-sky-100 bg-white py-14 lg:py-20"
+      className="relative z-30 border-y border-sky-100 bg-white py-8 sm:py-12 lg:py-20"
     >
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-12">
+      <div className="mx-auto grid max-w-[1380px] gap-8 px-4 sm:gap-10 sm:px-6 lg:grid-cols-12 lg:px-7">
         {/* Pinned Left Column */}
         <div className="lg:col-span-5">
           <div className="space-y-6 lg:sticky lg:top-24">
@@ -230,7 +230,7 @@ export function PinnedMarathonStats() {
               trigger="view"
               baseDelayMs={80}
               staggerMs={130}
-              className="text-4xl leading-[0.95] text-[#0C2D48] sm:text-5xl lg:text-[3.35rem]"
+              className="text-[clamp(26px,5vw,38px)] leading-[0.95] text-[#0C2D48] sm:text-5xl lg:text-[3.35rem]"
               lines={[
                 { text: "WE RUN" },
                 { text: "BENGALURU." },

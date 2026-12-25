@@ -26,11 +26,11 @@ export function RegisterPageTabs({
     <div className="space-y-6">
       {/* Mode Switcher Tabs on /register */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-[#E0F2FE]/55 p-2">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
           <button
             type="button"
             onClick={() => setActiveTab("register")}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
+            className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition sm:w-auto ${
               activeTab === "register"
                 ? "bg-[#0C2D48] text-white shadow-xs"
                 : "bg-white/80 text-[#0C2D48] hover:bg-white"
@@ -42,7 +42,7 @@ export function RegisterPageTabs({
           <button
             type="button"
             onClick={() => setActiveTab("status")}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
+            className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition sm:w-auto ${
               activeTab === "status"
                 ? "bg-[#0C2D48] text-white shadow-xs"
                 : "bg-white/80 text-[#0C2D48] hover:bg-white"

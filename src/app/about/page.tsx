@@ -33,11 +33,11 @@ export default function AboutPage() {
     <div className="min-h-screen bg-[#FFFFFF] text-[#0C2D48]">
       <SiteNavbar />
 
-      <main className="space-y-10 py-10 lg:py-14">
+      <main className="space-y-8 py-6 sm:space-y-10 sm:py-10 lg:py-14">
         {/* Hero Card (Crisp White) */}
-        <section className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="grid gap-8 rounded-3xl border border-sky-200 bg-[#FFFFFF] p-6 shadow-sm sm:p-10 lg:grid-cols-12 lg:items-center">
-            <div className="space-y-4 lg:col-span-8">
+        <section className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-7">
+          <div className="grid gap-6 rounded-2xl border border-sky-200 bg-[#FFFFFF] p-5 shadow-sm sm:gap-8 sm:rounded-3xl sm:p-10 lg:grid-cols-12 lg:items-center">
+            <div className="min-w-0 space-y-4 lg:col-span-8">
               <span className="animate-fade-up inline-flex items-center gap-1.5 rounded-full bg-[#E0F2FE] px-3 py-1 text-xs font-bold text-[#0C2D48]">
                 <Sparkles className="h-3.5 w-3.5 text-[#38BDF8]" />
                 About Us • THE STAGE 1
@@ -47,7 +47,7 @@ export default function AboutPage() {
                 trigger="mount"
                 baseDelayMs={140}
                 staggerMs={120}
-                className="text-3xl leading-[0.98] text-[#0C2D48] sm:text-5xl"
+                className="text-[clamp(26px,6.5vw,34px)] leading-[1.02] text-[#0C2D48] sm:text-5xl"
                 lines={[
                   { text: "WE DON'T JUST ORGANISE EVENTS." },
                   { text: "WE CREATE EXPERIENCES.", accentClassName: "text-[#38BDF8]" },
@@ -97,8 +97,8 @@ export default function AboutPage() {
         </section>
 
         {/* Alternating Sky Blue Section (#E0F2FE): Why We Started + Vision + Mission */}
-        <section className="border-y border-sky-200 bg-[#E0F2FE] py-12">
-          <div className="mx-auto grid max-w-6xl gap-6 px-4 sm:px-6 lg:grid-cols-3">
+        <section className="border-y border-sky-200 bg-[#E0F2FE] py-8 sm:py-12">
+          <div className="mx-auto grid max-w-[1380px] gap-4 px-4 sm:gap-6 sm:px-6 lg:grid-cols-3 lg:px-7">
             <article className="rounded-2xl border border-sky-200 bg-[#FFFFFF] p-6 shadow-sm transition hover:-translate-y-0.5">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E0F2FE] text-[#0C2D48]">
                 <Rocket className="h-5 w-5 text-[#38BDF8]" />

@@ -372,7 +372,7 @@ export function RegistrationForm({
           noValidate
         >
           {/* LEFT CARD: Runner Registration Form (#FFFFFF) */}
-          <section className="rounded-2xl border border-sky-200 bg-[#FFFFFF] p-6 shadow-sm sm:p-7 lg:col-span-7">
+          <section className="min-w-0 rounded-2xl border border-sky-200 bg-[#FFFFFF] p-4 shadow-sm sm:p-7 lg:col-span-7">
             <div className="mb-6 flex flex-wrap items-center justify-between gap-2 border-b border-sky-100 pb-4">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E0F2FE] text-[#0C2D48]">
@@ -407,7 +407,7 @@ export function RegistrationForm({
                   autoComplete="name"
                   placeholder="e.g. Aarav Sharma"
                   {...register("fullName")}
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0C2D48] outline-none transition focus:border-[#38BDF8] focus:ring-2 focus:ring-[#E0F2FE]"
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-[#0C2D48] outline-none transition focus:border-[#38BDF8] focus:ring-2 focus:ring-[#E0F2FE] sm:text-sm"
                 />
                 {errors.fullName && (
                   <p className="mt-1 text-xs text-rose-600">{errors.fullName.message}</p>
@@ -424,7 +424,7 @@ export function RegistrationForm({
                   autoComplete="email"
                   placeholder="runner@example.com"
                   {...register("email")}
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0C2D48] outline-none transition focus:border-[#38BDF8] focus:ring-2 focus:ring-[#E0F2FE]"
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-[#0C2D48] outline-none transition focus:border-[#38BDF8] focus:ring-2 focus:ring-[#E0F2FE] sm:text-sm"
                 />
                 {errors.email && (
                   <p className="mt-1 text-xs text-rose-600">{errors.email.message}</p>
@@ -466,7 +466,7 @@ export function RegistrationForm({
                       }
                     },
                   })}
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0C2D48] outline-none transition focus:border-[#38BDF8] focus:ring-2 focus:ring-[#E0F2FE]"
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-[#0C2D48] outline-none transition focus:border-[#38BDF8] focus:ring-2 focus:ring-[#E0F2FE] sm:text-sm"
                 />
                 {errors.mobile && (
                   <p className="mt-1 text-xs text-rose-600">{errors.mobile.message}</p>
@@ -484,7 +484,7 @@ export function RegistrationForm({
                     inputMode="numeric"
                     placeholder="9876543210"
                     {...register("whatsapp")}
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0C2D48] outline-none transition focus:border-[#38BDF8] focus:ring-2 focus:ring-[#E0F2FE]"
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-[#0C2D48] outline-none transition focus:border-[#38BDF8] focus:ring-2 focus:ring-[#E0F2FE] sm:text-sm"
                   />
                   {errors.whatsapp && (
                     <p className="mt-1 text-xs text-rose-600">{errors.whatsapp.message}</p>
@@ -503,7 +503,7 @@ export function RegistrationForm({
                   max={100}
                   placeholder="24"
                   {...register("age")}
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0C2D48] outline-none transition focus:border-[#38BDF8] focus:ring-2 focus:ring-[#E0F2FE]"
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-[#0C2D48] outline-none transition focus:border-[#38BDF8] focus:ring-2 focus:ring-[#E0F2FE] sm:text-sm"
                 />
                 {errors.age && (
                   <p className="mt-1 text-xs text-rose-600">{errors.age.message}</p>
@@ -517,7 +517,7 @@ export function RegistrationForm({
                 <select
                   id="gender"
                   {...register("gender")}
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0C2D48] outline-none transition focus:border-[#38BDF8] focus:ring-2 focus:ring-[#E0F2FE]"
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-[#0C2D48] outline-none transition focus:border-[#38BDF8] focus:ring-2 focus:ring-[#E0F2FE] sm:text-sm"
                 >
                   {GENDERS.map((g) => (
                     <option key={g} value={g}>
@@ -539,7 +539,7 @@ export function RegistrationForm({
                   type="text"
                   placeholder="e.g. Bengaluru"
                   {...register("city")}
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0C2D48] outline-none transition focus:border-[#38BDF8] focus:ring-2 focus:ring-[#E0F2FE]"
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-[#0C2D48] outline-none transition focus:border-[#38BDF8] focus:ring-2 focus:ring-[#E0F2FE] sm:text-sm"
                 />
                 {errors.city && (
                   <p className="mt-1 text-xs text-rose-600">{errors.city.message}</p>
@@ -559,7 +559,7 @@ export function RegistrationForm({
                   inputMode="numeric"
                   placeholder="9876543211"
                   {...register("emergencyContact")}
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0C2D48] outline-none transition focus:border-[#38BDF8] focus:ring-2 focus:ring-[#E0F2FE]"
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-[#0C2D48] outline-none transition focus:border-[#38BDF8] focus:ring-2 focus:ring-[#E0F2FE] sm:text-sm"
                 />
                 {errors.emergencyContact && (
                   <p className="mt-1 text-xs text-rose-600">
@@ -633,7 +633,7 @@ export function RegistrationForm({
                   return (
                     <label
                       key={size}
-                      className={`flex cursor-pointer items-center justify-center rounded-xl border py-2.5 text-sm font-bold transition ${
+                      className={`flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border py-2.5 text-sm font-bold transition ${
                         isSelected
                           ? "border-[#10B981] bg-emerald-50 text-[#0C2D48] ring-2 ring-[#10B981]/30"
                           : "border-slate-200 bg-white text-[#475569] hover:border-[#38BDF8]"
@@ -798,7 +798,7 @@ export function RegistrationForm({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF5722] px-5 py-3.5 text-sm font-bold text-white shadow-md shadow-orange-500/20 transition hover:bg-[#e64a19] disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-6 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF5722] px-5 py-3.5 text-sm font-bold text-white shadow-md shadow-orange-500/20 transition hover:bg-[#e64a19] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSubmitting ? (
                   <>

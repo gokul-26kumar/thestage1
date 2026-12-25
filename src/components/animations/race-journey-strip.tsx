@@ -58,7 +58,8 @@ export function RaceJourneyStrip() {
 
   useEffect(() => {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion) return;
+    const isDesktop = window.matchMedia("(min-width: 768px)").matches;
+    if (reducedMotion || !isDesktop) return;
 
     let lastY = window.scrollY;
     let lastTime = performance.now();
@@ -112,7 +113,7 @@ export function RaceJourneyStrip() {
     <section
       ref={sectionRef}
       id="race-experience"
-      className="relative z-30 overflow-hidden bg-[#0C2D48] py-16 text-white"
+      className="relative z-30 overflow-hidden bg-[#0C2D48] py-10 text-white sm:py-16"
     >
       {/* Subtle Giant Watermark Letters */}
       <div className="pointer-events-none select-none overflow-hidden py-2">
@@ -125,9 +126,9 @@ export function RaceJourneyStrip() {
         </p>
       </div>
 
-      <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="flex flex-col gap-6 border-b border-white/15 pb-8 lg:flex-row lg:items-end lg:justify-between">
-          <div>
+      <div className="relative mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-7">
+        <div className="flex flex-col gap-5 border-b border-white/15 pb-6 sm:gap-6 sm:pb-8 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#38BDF8]/40 bg-[#38BDF8]/15 px-3 py-1 font-mono text-xs font-bold text-[#38BDF8]">
                 PACE READOUT: {String(speedKmh).padStart(2, "0")} KM/H
@@ -138,7 +139,7 @@ export function RaceJourneyStrip() {
               </span>
             </div>
 
-            <h2 className="font-display mt-4 text-4xl uppercase leading-[0.95] text-white sm:text-5xl">
+            <h2 className="font-display mt-4 text-[clamp(26px,4.5vw,44px)] uppercase leading-[0.95] text-white sm:text-5xl">
               EVERYTHING YOUR{" "}
               <span className="text-[#38BDF8]">RACE DAY NEEDS.</span>
             </h2>

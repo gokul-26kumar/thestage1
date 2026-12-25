@@ -76,8 +76,8 @@ export default function HomePage() {
             <BengaluruRouteGlobe />
           </div>
 
-          <div className="relative z-10 mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:items-center lg:py-16">
-            <div className="space-y-6 lg:col-span-7">
+          <div className="relative z-10 mx-auto grid max-w-[1380px] gap-8 px-4 py-8 sm:gap-10 sm:px-6 sm:py-12 lg:grid-cols-12 lg:items-center lg:px-7 lg:py-16">
+            <div className="min-w-0 space-y-5 sm:space-y-6 lg:col-span-7">
               <div
                 className="animate-fade-up flex flex-wrap items-center gap-2.5"
                 style={{ animationDelay: "60ms" }}
@@ -101,7 +101,7 @@ export default function HomePage() {
                   trigger="mount"
                   baseDelayMs={200}
                   staggerMs={130}
-                  className="mt-1.5 text-5xl leading-[0.94] tracking-tight text-[#0C2D48] sm:text-6xl lg:text-[4.5rem]"
+                  className="mt-1.5 text-[clamp(30px,8vw,40px)] leading-[0.95] tracking-tight text-[#0C2D48] sm:text-[clamp(48px,4.8vw,68px)]"
                   lines={[
                     { text: "RUN FOR A" },
                     { text: "HEALTHIER", accentClassName: "text-[#38BDF8]" },
@@ -110,7 +110,7 @@ export default function HomePage() {
                 />
 
                 <p
-                  className="animate-fade-up mt-4 max-w-xl text-base leading-relaxed text-[#475569] sm:text-lg"
+                  className="animate-fade-up mt-4 max-w-xl text-sm leading-relaxed text-[#475569] sm:text-base"
                   style={{ animationDelay: "520ms" }}
                 >
                   Join Bengaluru’s morning fitness run at{" "}
@@ -166,19 +166,19 @@ export default function HomePage() {
               </div>
 
               <div
-                className="animate-fade-up flex flex-wrap items-center gap-3 pt-1"
+                className="animate-fade-up flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center"
                 style={{ animationDelay: "820ms" }}
               >
                 <Link
                   href="/register"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#FF5722] px-6 py-3.5 font-mono text-xs font-bold uppercase tracking-wider text-white shadow-md shadow-orange-500/20 transition hover:bg-[#e64a19]"
+                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#FF5722] px-6 py-3 font-mono text-xs font-bold uppercase tracking-wider text-white shadow-md shadow-orange-500/20 transition hover:bg-[#e64a19] sm:w-auto"
                 >
                   Register Now
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
                   href="/venue"
-                  className="inline-flex items-center gap-2 rounded-full border border-[#38BDF8] bg-[#FFFFFF]/90 px-5 py-3.5 font-mono text-xs font-bold uppercase tracking-wider text-[#0C2D48] transition hover:bg-[#E0F2FE]"
+                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border border-[#38BDF8] bg-[#FFFFFF]/90 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wider text-[#0C2D48] transition hover:bg-[#E0F2FE] sm:w-auto"
                 >
                   <MapPin className="h-4 w-4 text-[#10B981]" />
                   Explore Venue
@@ -188,14 +188,14 @@ export default function HomePage() {
 
             {/* Official Event Poster Card */}
             <div
-              className="animate-fade-up lg:col-span-5"
+              className="animate-fade-up min-w-0 lg:col-span-5"
               style={{ animationDelay: "380ms" }}
             >
-              <div className="overflow-hidden rounded-3xl border-2 border-[#38BDF8]/40 bg-white/95 p-3 shadow-xl backdrop-blur-xs">
+              <div className="overflow-hidden rounded-2xl border-2 border-[#38BDF8]/40 bg-white/95 p-2.5 shadow-xl backdrop-blur-xs sm:rounded-3xl sm:p-3">
                 <img
                   src="/images/event-poster.jpg"
                   alt="Run For A Healthier Bengaluru Official Poster"
-                  className="w-full rounded-2xl object-cover"
+                  className="w-full rounded-xl object-cover sm:rounded-2xl"
                 />
               </div>
             </div>
@@ -213,32 +213,32 @@ export default function HomePage() {
         {/* 3. Pinned Left Headline + Counting Marathon Stats */}
         <PinnedMarathonStats />
 
-        {/* 3. Alternating Morning Sky Blue (#E0F2FE): Race Categories */}
-        <section className="relative z-30 border-b border-sky-200 bg-[#E0F2FE] py-14">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        {/* 4. Alternating Morning Sky Blue (#E0F2FE): Race Categories */}
+        <section className="relative z-30 border-b border-sky-200 bg-[#E0F2FE] py-8 sm:py-12 lg:py-14">
+          <div className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-7">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[#0C2D48]">
                   Choose Your Distance
                 </p>
-                <h2 className="font-display mt-1 text-3xl uppercase text-[#0C2D48] sm:text-4xl">
+                <h2 className="font-display mt-1 text-[clamp(24px,3.2vw,40px)] uppercase leading-tight text-[#0C2D48]">
                   Official Race Categories
                 </h2>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#10B981] px-3 py-1 text-xs font-bold text-white">
-                <CheckCircle2 className="h-3.5 w-3.5" />
+              <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#10B981] px-3 py-1 text-xs font-bold text-white">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                 {EVENT_DETAILS.inclusions}
               </span>
             </div>
 
-            <div className="mt-7 grid gap-6 md:grid-cols-2">
+            <div className="mt-6 grid gap-4 sm:mt-7 sm:gap-6 md:grid-cols-2">
               {(Object.keys(PACKAGES) as PackageType[]).map((key) => {
                 const pkg = PACKAGES[key];
                 const is10k = key === "10k";
                 return (
                   <div
                     key={key}
-                    className="flex flex-col justify-between rounded-2xl border border-[#38BDF8]/40 bg-[#FFFFFF] p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                    className="flex min-w-0 flex-col justify-between rounded-2xl border border-[#38BDF8]/40 bg-[#FFFFFF] p-5 shadow-sm transition sm:p-6 lg:hover:-translate-y-0.5 lg:hover:shadow-md"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-4">
@@ -290,7 +290,7 @@ export default function HomePage() {
 
                     <Link
                       href={`/register?category=${key}`}
-                      className="mt-6 inline-flex items-center justify-center gap-2 rounded-full bg-[#FF5722] px-5 py-3 font-mono text-xs font-bold uppercase tracking-wider text-white shadow-sm transition hover:bg-[#e64a19]"
+                      className="mt-6 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#FF5722] px-5 py-3 font-mono text-xs font-bold uppercase tracking-wider text-white shadow-sm transition hover:bg-[#e64a19]"
                     >
                       Register Now • ₹{pkg.amountInr}
                       <ArrowRight className="h-4 w-4" />
@@ -306,9 +306,9 @@ export default function HomePage() {
         <RaceJourneyStrip />
 
         {/* 5. Crisp White (#FFFFFF): About Us, Office Address & FAQs */}
-        <section className="relative z-30 mx-auto max-w-6xl space-y-12 px-4 py-14 sm:px-6">
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div className="flex flex-col justify-between rounded-2xl border border-sky-200 bg-[#FFFFFF] p-7 shadow-xs">
+        <section className="relative z-30 mx-auto max-w-[1380px] space-y-8 px-4 py-8 sm:space-y-12 sm:px-6 sm:py-12 lg:px-7 lg:py-14">
+          <div className="grid gap-4 sm:gap-6 lg:grid-cols-2">
+            <div className="flex min-w-0 flex-col justify-between rounded-2xl border border-sky-200 bg-[#FFFFFF] p-5 shadow-xs sm:p-7">
               <div>
                 <div className="flex items-center gap-3">
                   <img
@@ -405,7 +405,7 @@ export default function HomePage() {
                   <Ticket className="h-3.5 w-3.5 text-[#FF5722]" />
                   Already Registered?
                 </span>
-                <h2 className="font-display mt-2 text-2xl uppercase text-[#0C2D48]">
+                <h2 className="font-display mt-2 text-[clamp(24px,3vw,32px)] uppercase text-[#0C2D48]">
                   Check Payment &amp; Download Race Pass
                 </h2>
                 <p className="mt-1.5 text-sm text-[#475569]">
@@ -435,7 +435,7 @@ export default function HomePage() {
                     required
                     placeholder="TS1-AB12CD"
                     toolparamdescription="Participant Registration ID in TS1-XXXXXX format"
-                    className="mt-1 w-full rounded-xl border border-sky-200 bg-white px-3 py-2.5 font-mono text-xs uppercase text-[#0C2D48] outline-none focus:border-[#38BDF8]"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-sky-200 bg-white px-3 py-2 font-mono text-base uppercase text-[#0C2D48] outline-none focus:border-[#38BDF8] sm:text-sm"
                   />
                 </div>
                 <div>
@@ -453,13 +453,13 @@ export default function HomePage() {
                     required
                     placeholder="9876543210"
                     toolparamdescription="Registered 10-digit Indian mobile number"
-                    className="mt-1 w-full rounded-xl border border-sky-200 bg-white px-3 py-2.5 text-xs text-[#0C2D48] outline-none focus:border-[#38BDF8]"
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-sky-200 bg-white px-3 py-2 text-base text-[#0C2D48] outline-none focus:border-[#38BDF8] sm:text-sm"
                   />
                 </div>
                 <div className="flex items-end">
                   <button
                     type="submit"
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0C2D48] px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#144266]"
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0C2D48] px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#144266]"
                   >
                     Check Pass
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -472,7 +472,7 @@ export default function HomePage() {
           <div className="rounded-3xl border border-sky-100 bg-[#FFFFFF] p-6 shadow-xs sm:p-8">
             <div className="flex items-center gap-2">
               <HelpCircle className="h-5 w-5 text-[#38BDF8]" />
-              <h2 className="font-display text-2xl uppercase text-[#0C2D48]">
+              <h2 className="font-display text-[clamp(24px,3vw,32px)] uppercase text-[#0C2D48]">
                 Marathon Race Details &amp; FAQs
               </h2>
             </div>

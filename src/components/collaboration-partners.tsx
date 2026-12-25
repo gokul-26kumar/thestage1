@@ -47,8 +47,6 @@ export function CollaborationPartners({
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    if (variant !== "full") return;
-
     const el = sectionRef.current;
     if (!el) return;
 
@@ -80,38 +78,9 @@ export function CollaborationPartners({
       observer.disconnect();
       window.clearTimeout(fallbackTimer);
     };
-  }, [variant]);
+  }, []);
 
-  if (variant === "compact") {
-    return (
-      <section
-        aria-labelledby="footer-collaboration-heading"
-        className="footer-collaboration-strip"
-      >
-        <h2
-          id="footer-collaboration-heading"
-          className="footer-collaboration-heading"
-        >
-          IN COLLABORATION WITH
-        </h2>
-        <div className="footer-collaboration-logos">
-          {collaborationPartners.map((partner) => (
-            <div key={partner.id} className="footer-collaboration-item">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={partner.logo}
-                alt={partner.alt}
-                width={partner.width}
-                height={partner.height}
-                loading="lazy"
-                decoding="async"
-              />
-            </div>
-          ))}
-        </div>
-      </section>
-    );
-  }
+  void variant;
 
   return (
     <section

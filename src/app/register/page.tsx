@@ -37,15 +37,15 @@ export default async function RegisterPage({
     <div className="min-h-screen bg-[#FFFFFF] text-[#0C2D48]">
       <SiteNavbar />
 
-      <main className="bg-[#FFFFFF] px-4 py-8 sm:px-6 lg:py-10">
-        <div className="mx-auto max-w-6xl">
+      <main className="bg-[#FFFFFF] px-4 py-6 sm:px-6 sm:py-8 lg:px-7 lg:py-10">
+        <div className="mx-auto max-w-[1380px]">
           <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#10B981] px-3 py-1 text-xs font-bold text-white shadow-xs">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 Registration Open • {EVENT_DETAILS.eventShortDate}
               </span>
-              <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-[#0C2D48] sm:text-3xl">
+              <h1 className="mt-2.5 text-[clamp(24px,3.2vw,34px)] font-extrabold tracking-tight text-[#0C2D48]">
                 {EVENT_DETAILS.eventTitle} — Runner Registration
               </h1>
               <p className="mt-1 text-sm text-[#475569]">

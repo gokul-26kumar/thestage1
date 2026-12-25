@@ -17,24 +17,20 @@ import type { ParticipantRecord, ParticipantWithAttempts } from "@/lib/types";
 import { StatusBadge } from "@/components/status-badge";
 import { useAdminUi } from "./admin-ui-context";
 
-export function RunnerQuickSearchModal() {
-  const { quickSearchOpen, closeQuickSearch, openRunnerDrawer } = useAdminUi();
+function RunnerQuickSearchInner({
+  closeQuickSearch,
+  openRunnerDrawer,
+}: {
+  closeQuickSearch: () => void;
+  openRunnerDrawer: (id: string) => void;
+}) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ParticipantRecord[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!quickSearchOpen) {
-      setQuery("");
-      setResults([]);
-      return;
-    }
-
     const q = query.trim();
-    if (!q) {
-      setResults([]);
-      return;
-    }
+    if (!q) return;
 
     const timer = setTimeout(async () => {
       setLoading(true);
@@ -54,9 +50,9 @@ export function RunnerQuickSearchModal() {
     }, 180);
 
     return () => clearTimeout(timer);
-  }, [query, quickSearchOpen]);
+  }, [query]);
 
-  if (!quickSearchOpen) return null;
+  const displayedResults = query.trim() ? results : [];
 
   return (
     <div
@@ -93,13 +89,13 @@ export function RunnerQuickSearchModal() {
               Start typing a Registration ID (<code className="text-zinc-300">TS1-...</code>),
               phone number, or runner name.
             </p>
-          ) : results.length === 0 && !loading ? (
+          ) : displayedResults.length === 0 && !loading ? (
             <p className="px-3 py-6 text-center text-xs text-zinc-500">
               No matching runners found.
             </p>
           ) : (
             <ul className="space-y-1">
-              {results.map((item) => (
+              {displayedResults.map((item) => (
                 <li key={item.participant_id}>
                   <button
                     type="button"
@@ -128,11 +124,27 @@ export function RunnerQuickSearchModal() {
   );
 }
 
-export function RunnerDetailDrawer({ onMutated }: { onMutated?: () => void }) {
-  const { drawerTargetId, closeRunnerDrawer, pushToast, bumpDrawerRevision } =
-    useAdminUi();
+export function RunnerQuickSearchModal() {
+  const { quickSearchOpen, closeQuickSearch, openRunnerDrawer } = useAdminUi();
+  if (!quickSearchOpen) return null;
+  return (
+    <RunnerQuickSearchInner
+      closeQuickSearch={closeQuickSearch}
+      openRunnerDrawer={openRunnerDrawer}
+    />
+  );
+}
+
+function RunnerDetailDrawerInner({
+  drawerTargetId,
+  onMutated,
+}: {
+  drawerTargetId: string;
+  onMutated?: () => void;
+}) {
+  const { closeRunnerDrawer, pushToast, bumpDrawerRevision } = useAdminUi();
   const [detail, setDetail] = useState<ParticipantWithAttempts | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -157,14 +169,9 @@ export function RunnerDetailDrawer({ onMutated }: { onMutated?: () => void }) {
   }, []);
 
   useEffect(() => {
-    if (!drawerTargetId) {
-      setDetail(null);
-      return;
-    }
-    void loadDetail(drawerTargetId);
+    const t = window.setTimeout(() => void loadDetail(drawerTargetId), 0);
+    return () => window.clearTimeout(t);
   }, [drawerTargetId, loadDetail]);
-
-  if (!drawerTargetId) return null;
 
   const participant = detail?.participant ?? null;
   const attempts = detail?.paymentAttempts ?? [];
@@ -540,5 +547,17 @@ export function RunnerDetailDrawer({ onMutated }: { onMutated?: () => void }) {
         )}
       </aside>
     </div>
+  );
+}
+
+export function RunnerDetailDrawer({ onMutated }: { onMutated?: () => void }) {
+  const { drawerTargetId } = useAdminUi();
+  if (!drawerTargetId) return null;
+  return (
+    <RunnerDetailDrawerInner
+      key={drawerTargetId}
+      drawerTargetId={drawerTargetId}
+      onMutated={onMutated}
+    />
   );
 }

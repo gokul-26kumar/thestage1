@@ -19,12 +19,12 @@ export default function TermsPage() {
     <div className="min-h-screen bg-[#FFFFFF] text-[#0C2D48]">
       <SiteNavbar />
 
-      <main className="mx-auto max-w-4xl space-y-8 px-4 py-10 sm:px-6 lg:py-14">
-        <header className="rounded-3xl border border-sky-200 bg-[#FFFFFF] p-6 shadow-sm sm:p-10">
+      <main className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:space-y-8 sm:px-6 sm:py-10 lg:py-14">
+        <header className="rounded-2xl border border-sky-200 bg-[#FFFFFF] p-5 shadow-sm sm:rounded-3xl sm:p-10">
           <p className="text-xs font-bold uppercase tracking-wider text-[#38BDF8]">
             Legal &amp; Participation Guidelines
           </p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#0C2D48]">
+          <h1 className="mt-2 text-[clamp(24px,4.5vw,32px)] font-extrabold tracking-tight text-[#0C2D48]">
             Terms of Use &amp; Participant Safety Waiver
           </h1>
           <p className="mt-2 text-sm text-[#475569]">

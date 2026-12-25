@@ -163,9 +163,9 @@ export function DashboardOverviewClient({
   }, [pollingPaused, refreshDashboard]);
 
   useEffect(() => {
-    if (drawerRevision > 0) {
-      void refreshDashboard(true);
-    }
+    if (drawerRevision <= 0) return;
+    const t = window.setTimeout(() => void refreshDashboard(true), 0);
+    return () => window.clearTimeout(t);
   }, [drawerRevision, refreshDashboard]);
 
   useEffect(() => {

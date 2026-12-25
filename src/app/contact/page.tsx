@@ -27,12 +27,12 @@ export default function ContactPage() {
     <div className="min-h-screen bg-[#FFFFFF] text-[#0C2D48]">
       <SiteNavbar />
 
-      <main className="mx-auto max-w-5xl space-y-8 px-4 py-10 sm:px-6 lg:py-14">
-        <header className="rounded-3xl border border-sky-200 bg-[#FFFFFF] p-6 shadow-sm sm:p-10">
+      <main className="mx-auto max-w-[1200px] space-y-6 px-4 py-6 sm:space-y-8 sm:px-6 sm:py-10 lg:py-14">
+        <header className="rounded-2xl border border-sky-200 bg-[#FFFFFF] p-5 shadow-sm sm:rounded-3xl sm:p-10">
           <p className="text-xs font-bold uppercase tracking-wider text-[#38BDF8]">
             Contact • {EVENT_DETAILS.brandName}
           </p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#0C2D48] sm:text-4xl">
+          <h1 className="mt-2 text-[clamp(24px,5vw,38px)] font-extrabold tracking-tight text-[#0C2D48]">
             Event Organiser &amp; Support Contact
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#475569]">
@@ -60,18 +60,18 @@ export default function ContactPage() {
             <div className="mt-5 space-y-3 text-sm">
               <a
                 href={`mailto:${EVENT_DETAILS.organiser.email}`}
-                className="flex items-center gap-3 rounded-xl border border-sky-200 bg-[#E0F2FE]/45 px-4 py-3 transition hover:border-[#38BDF8] hover:bg-[#E0F2FE]"
+                className="flex min-h-[48px] items-center gap-3 rounded-xl border border-sky-200 bg-[#E0F2FE]/45 px-4 py-3 transition hover:border-[#38BDF8] hover:bg-[#E0F2FE]"
               >
                 <Mail className="h-4 w-4 shrink-0 text-[#38BDF8]" />
-                <div>
+                <div className="min-w-0">
                   <p className="text-[11px] font-bold uppercase text-[#475569]">Email</p>
-                  <p className="font-bold text-[#0C2D48]">{EVENT_DETAILS.organiser.email}</p>
+                  <p className="break-all font-bold text-[#0C2D48]">{EVENT_DETAILS.organiser.email}</p>
                 </div>
               </a>
 
               <a
                 href={`tel:+91${EVENT_DETAILS.organiser.mobile}`}
-                className="flex items-center gap-3 rounded-xl border border-sky-200 bg-[#E0F2FE]/45 px-4 py-3 transition hover:border-[#38BDF8] hover:bg-[#E0F2FE]"
+                className="flex min-h-[48px] items-center gap-3 rounded-xl border border-sky-200 bg-[#E0F2FE]/45 px-4 py-3 transition hover:border-[#38BDF8] hover:bg-[#E0F2FE]"
               >
                 <Phone className="h-4 w-4 shrink-0 text-[#10B981]" />
                 <div>

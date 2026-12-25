@@ -20,10 +20,10 @@ export default function VenuePage() {
     <div className="min-h-screen bg-[#FFFFFF] text-[#0C2D48]">
       <SiteNavbar />
 
-      <main className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6 lg:py-12">
-        <header className="rounded-3xl border border-sky-200 bg-[#FFFFFF] p-6 shadow-sm sm:p-8">
+      <main className="mx-auto max-w-[1380px] space-y-6 px-4 py-6 sm:space-y-8 sm:px-6 sm:py-10 lg:px-7 lg:py-12">
+        <header className="rounded-2xl border border-sky-200 bg-[#FFFFFF] p-5 shadow-sm sm:rounded-3xl sm:p-8">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-            <div>
+            <div className="min-w-0">
               <span className="animate-fade-up inline-flex items-center gap-1.5 rounded-full bg-[#10B981] px-3 py-1 text-xs font-bold text-white">
                 <MapPin className="h-3.5 w-3.5" />
                 Official Race Venue & Guide
@@ -33,7 +33,7 @@ export default function VenuePage() {
                 trigger="mount"
                 baseDelayMs={120}
                 staggerMs={120}
-                className="mt-2.5 text-3xl leading-[0.98] text-[#0C2D48] sm:text-5xl"
+                className="mt-2.5 text-[clamp(28px,7vw,36px)] leading-[0.98] text-[#0C2D48] sm:text-5xl"
                 lines={[
                   { text: "MES GROUND," },
                   { text: "BENGALURU.", accentClassName: "text-[#38BDF8]" },

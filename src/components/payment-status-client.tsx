@@ -243,7 +243,7 @@ export function PaymentStatusClient({
               placeholder="TS1-AB12CD"
               toolparamdescription="Participant Registration ID in TS1-XXXXXX format"
               required
-              className="mt-1 w-full rounded-xl border border-sky-200 px-3.5 py-2.5 font-mono text-sm uppercase text-[#0C2D48] outline-none focus:border-[#38BDF8] focus:ring-2 focus:ring-[#38BDF8]/30"
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-sky-200 px-3.5 py-2.5 font-mono text-base uppercase text-[#0C2D48] outline-none focus:border-[#38BDF8] focus:ring-2 focus:ring-[#38BDF8]/30 sm:text-sm"
             />
           </div>
           <div>
@@ -260,7 +260,7 @@ export function PaymentStatusClient({
               placeholder="9876543210"
               toolparamdescription="Registered 10-digit Indian mobile number"
               required={!initialToken}
-              className="mt-1 w-full rounded-xl border border-sky-200 px-3.5 py-2.5 text-sm text-[#0C2D48] outline-none focus:border-[#38BDF8] focus:ring-2 focus:ring-[#38BDF8]/30"
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-sky-200 px-3.5 py-2.5 text-base text-[#0C2D48] outline-none focus:border-[#38BDF8] focus:ring-2 focus:ring-[#38BDF8]/30 sm:text-sm"
             />
           </div>
         </div>
@@ -297,7 +297,7 @@ export function PaymentStatusClient({
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#0C2D48] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:opacity-95 disabled:opacity-60"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#0C2D48] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:opacity-95 disabled:opacity-60 sm:w-auto"
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -390,11 +390,11 @@ export function PaymentStatusClient({
               </div>
 
               {/* Required 4 Action Buttons: View, Download PNG, Download PDF, WhatsApp Share */}
-              <div className="grid gap-2.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <button
                   type="button"
                   onClick={() => setShowPassLightbox(true)}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#0C2D48]/25 bg-white px-4 py-2.5 text-xs font-bold text-[#0C2D48] hover:bg-[#E0F2FE]/50"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#0C2D48]/25 bg-white px-4 py-2.5 text-xs font-bold text-[#0C2D48] hover:bg-[#E0F2FE]/50"
                 >
                   <Eye className="h-4 w-4" />
                   View Race Pass
@@ -402,7 +402,7 @@ export function PaymentStatusClient({
                 <a
                   href={buildPassUrl("png", true)}
                   download={`TheStage1-Race-Pass-${statusData.registrationId}.png`}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0C2D48] px-4 py-2.5 text-xs font-bold text-white hover:opacity-95"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0C2D48] px-4 py-2.5 text-xs font-bold text-white hover:opacity-95"
                 >
                   <Download className="h-4 w-4 text-[#38BDF8]" />
                   Download Race Pass (PNG)
@@ -410,7 +410,7 @@ export function PaymentStatusClient({
                 <a
                   href={buildPassUrl("pdf", true)}
                   download={`TheStage1-Race-Pass-${statusData.registrationId}.pdf`}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF5722] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#e64a19]"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#FF5722] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#e64a19]"
                 >
                   <FileText className="h-4 w-4" />
                   Download Race Pass (PDF)
@@ -419,7 +419,7 @@ export function PaymentStatusClient({
                   type="button"
                   disabled={sharingPass}
                   onClick={() => void handleShareWhatsApp()}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#10B981] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#059669] disabled:opacity-60"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#10B981] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#059669] disabled:opacity-60"
                 >
                   <Share2 className="h-4 w-4" />
                   {sharingPass ? "Preparing Share..." : "Share Race Pass on WhatsApp"}
