@@ -5,6 +5,7 @@ import {
 } from "@/lib/data/repository";
 import { verifyPhonePeTransactionStatus } from "@/lib/phonepe/client";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { dispatchPaidRacePassEmailByRegId } from "@/lib/notifications/race-pass-email";
 import type { ParticipantRecord, PaymentAttemptRecord } from "@/lib/types";
 import type { PaymentStatus } from "@/lib/constants";
 import { renderRacePassPdfBuffer } from "./pdf";
@@ -279,6 +280,17 @@ export async function triggerRacePassOnVerifiedPayment(
       registrationId,
       isAdmin: true,
     });
+    if (res.ok) {
+      const emailRes = await dispatchPaidRacePassEmailByRegId({
+        registrationId,
+        pngBuffer: res.pngBuffer,
+      });
+      if (!emailRes.sent && !emailRes.skipped && emailRes.reason) {
+        console.warn(
+          `[TheStage1] Paid confirmation email note for ${registrationId}: ${emailRes.reason}`
+        );
+      }
+    }
     return res.ok;
   } catch (err) {
     console.warn(

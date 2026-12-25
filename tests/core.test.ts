@@ -41,6 +41,7 @@ import {
   signCashfreeWebhookPayload,
   verifyCashfreeWebhookSignature,
 } from "../src/lib/cashfree/client";
+import { buildFormalRacePassEmail } from "../src/lib/notifications/race-pass-email";
 import {
   getPackageAmountPaise,
   registrationSchema,
@@ -596,4 +597,39 @@ test("deleteParticipantRecord removes participant and attempts, and 10k uses Fit
 
   const after = await getParticipantDetail(created.participant.participant_id);
   assert.equal(after, null);
+});
+
+test("buildFormalRacePassEmail builds formal subject, plain text, and XSS-safe HTML", () => {
+  const email = buildFormalRacePassEmail({
+    participant: {
+      participant_id: "pid-1",
+      registration_id: "TS1-EMAIL1",
+      full_name: "Ananya <script>alert(1)</script> Rao",
+      age: 26,
+      gender: "Female",
+      mobile: "9876500112",
+      whatsapp: "9876500112",
+      email: "ananya@example.com",
+      city: "Bengaluru",
+      emergency_contact: "9876500113",
+      tshirt_size: "M",
+      package: "10k",
+      amount: 99900,
+      payment_status: "paid",
+      privacy_consent: true,
+      privacy_consent_at: "2026-12-25T10:00:00Z",
+      expires_at: DATA_RETENTION_UNTIL_ISO,
+      created_at: "2026-12-25T10:00:00Z",
+      updated_at: "2026-12-25T10:00:00Z",
+    },
+    transactionId: "CF_TXN_7788",
+    statusUrl: "https://thestage1.com/payment/status?ref=TS1-EMAIL1&token=abc",
+  });
+
+  assert.ok(email.subject.includes("TS1-EMAIL1"));
+  assert.ok(email.text.includes("10 KM Fitness Run"));
+  assert.ok(email.text.includes("support@thestage1.com"));
+  assert.ok(email.text.includes("PAID / CONFIRMED"));
+  assert.equal(email.html.includes("<script>alert(1)</script>"), false);
+  assert.ok(email.html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
 });

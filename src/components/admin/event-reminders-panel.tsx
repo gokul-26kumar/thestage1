@@ -228,7 +228,7 @@ export function EventRemindersPanel({
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#141414] px-3 py-1.5 text-[11px] text-zinc-400">
               <CalendarClock className="h-3.5 w-3.5 text-amber-400" />
-              1-Click WhatsApp &amp; Email Active (Cron ready at /api/cron/event-reminders)
+              Set SMTP_PASS (support@thestage1.com) on Hostinger to enable auto-emails with Race Pass attachments
             </span>
           )}
         </div>
@@ -426,6 +426,18 @@ export function EventRemindersPanel({
                           <MessageCircle className="h-3 w-3" />
                           WhatsApp
                         </a>
+                        {channelStatus?.emailConfigured && stage === "confirmation" && (
+                          <button
+                            type="button"
+                            disabled={busyKey === "auto-send"}
+                            onClick={() => void handleAutoSend([item.registration_id])}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#FF5656] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#e54848] disabled:opacity-50"
+                            title="Send official confirmation email from support@thestage1.com with PNG & PDF Race Pass attached"
+                          >
+                            <Send className="h-3 w-3" />
+                            Send Pass Email
+                          </button>
+                        )}
                         <a
                           href={mailHref}
                           className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-sky-500"

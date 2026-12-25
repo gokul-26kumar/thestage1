@@ -5,6 +5,7 @@ import {
   writeAdminAuditLog,
 } from "@/lib/data/repository";
 import { parseReconciliationCsv } from "@/lib/phonepe/csv";
+import { triggerRacePassForMerchantRef } from "@/lib/race-pass/service";
 import { requireAdminSession } from "@/lib/security/admin-guard";
 import { getClientIp } from "@/lib/security/rate-limit";
 import { bulkReconcileSchema } from "@/lib/validation/admin";
@@ -94,6 +95,9 @@ export async function POST(request: Request) {
           note: row.note || validated.data.reason,
         },
       });
+      if (row.newStatus === "paid") {
+        await triggerRacePassForMerchantRef(row.merchantReferenceId);
+      }
       updatedCount += 1;
     }
   }

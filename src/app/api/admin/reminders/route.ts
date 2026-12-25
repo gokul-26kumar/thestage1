@@ -12,6 +12,8 @@ import {
   sendAutomatedEmail,
   sendAutomatedWhatsAppText,
 } from "@/lib/notifications/dispatch";
+import { dispatchPaidRacePassEmailByRegId } from "@/lib/notifications/race-pass-email";
+import { ensureRacePassPng } from "@/lib/race-pass/service";
 import { requireAdminSession } from "@/lib/security/admin-guard";
 import { getClientIp } from "@/lib/security/rate-limit";
 import type { ReminderStage } from "@/lib/types";
@@ -182,13 +184,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, updatedCount });
     }
 
-    // auto_send via configured Resend Email and/or WhatsApp Cloud API
+    // auto_send via configured SMTP (support@thestage1.com) / Resend Email and/or WhatsApp Cloud API
     const channelStatus = getAutomatedChannelConfigStatus();
     if (!channelStatus.emailConfigured && !channelStatus.whatsappConfigured) {
       return NextResponse.json(
         {
           error:
-            "Automated API keys (RESEND_API_KEY / WHATSAPP_ACCESS_TOKEN) are not configured yet. Use the 1-click WhatsApp, Email, or Bulk BCC buttons below, which work without API keys.",
+            "Automated email/WhatsApp is not active yet. Set SMTP_PASS for support@thestage1.com (Hostinger SMTP) or RESEND_API_KEY in environment variables, or use the 1-click Mail / WhatsApp buttons below.",
           channelStatus,
         },
         { status: 400 }
@@ -213,16 +215,38 @@ export async function POST(request: Request) {
       let anySucceeded = false;
 
       if (channelStatus.emailConfigured && item.email) {
-        const res = await sendAutomatedEmail({
-          to: item.email,
-          subject: content.emailSubject,
-          text: content.emailBody,
-        });
-        if (res.ok) {
-          sentEmail += 1;
-          anySucceeded = true;
-        } else if (res.error) {
-          errors.push(`${item.registration_id} (Email): ${res.error}`);
+        if (parsed.data.stage === "confirmation") {
+          const passOutcome = await ensureRacePassPng({
+            registrationId: item.registration_id,
+            isAdmin: true,
+          });
+          if (passOutcome.ok) {
+            const passEmailRes = await dispatchPaidRacePassEmailByRegId({
+              registrationId: item.registration_id,
+              pngBuffer: passOutcome.pngBuffer,
+              forceResend: true,
+            });
+            if (passEmailRes.sent) {
+              sentEmail += 1;
+              anySucceeded = true;
+            } else if (passEmailRes.reason) {
+              errors.push(`${item.registration_id} (Race Pass Email): ${passEmailRes.reason}`);
+            }
+          } else {
+            errors.push(`${item.registration_id}: Race Pass could not be generated.`);
+          }
+        } else {
+          const res = await sendAutomatedEmail({
+            to: item.email,
+            subject: content.emailSubject,
+            text: content.emailBody,
+          });
+          if (res.ok) {
+            sentEmail += 1;
+            anySucceeded = true;
+          } else if (res.error) {
+            errors.push(`${item.registration_id} (Email): ${res.error}`);
+          }
         }
       }
 
