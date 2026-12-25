@@ -42,6 +42,7 @@ import {
   verifyCashfreeWebhookSignature,
 } from "../src/lib/cashfree/client";
 import { buildFormalRacePassEmail } from "../src/lib/notifications/race-pass-email";
+import { buildFormalRetryPaymentEmail } from "../src/lib/notifications/retry-payment-email";
 import {
   getPackageAmountPaise,
   registrationSchema,
@@ -632,4 +633,38 @@ test("buildFormalRacePassEmail builds formal subject, plain text, and XSS-safe H
   assert.ok(email.text.includes("PAID / CONFIRMED"));
   assert.equal(email.html.includes("<script>alert(1)</script>"), false);
   assert.ok(email.html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+});
+
+test("buildFormalRetryPaymentEmail renders formal subject, CTA link, and safe HTML", () => {
+  const retryEmail = buildFormalRetryPaymentEmail({
+    participant: {
+      participant_id: "pid-2",
+      registration_id: "TS1-RETRY1",
+      full_name: "Kiran <img src=x onerror=1> Patel",
+      age: 30,
+      gender: "Male",
+      mobile: "9876500222",
+      whatsapp: "9876500222",
+      email: "kiran@example.com",
+      city: "Bengaluru",
+      emergency_contact: "9876500223",
+      tshirt_size: "L",
+      package: "5k",
+      amount: 79900,
+      payment_status: "pending",
+      privacy_consent: true,
+      privacy_consent_at: "2026-12-25T10:00:00Z",
+      expires_at: DATA_RETENTION_UNTIL_ISO,
+      created_at: "2026-12-25T10:00:00Z",
+      updated_at: "2026-12-25T10:00:00Z",
+    },
+    statusUrl: "https://thestage1.com/payment/status?ref=TS1-RETRY1&token=xyz",
+    paymentStatus: "pending",
+  });
+
+  assert.ok(retryEmail.subject.includes("TS1-RETRY1"));
+  assert.ok(retryEmail.text.includes("https://thestage1.com/payment/status?ref=TS1-RETRY1&token=xyz"));
+  assert.ok(retryEmail.text.includes("support@thestage1.com"));
+  assert.equal(retryEmail.html.includes("<img src=x"), false);
+  assert.ok(retryEmail.html.includes("&lt;img src=x onerror=1&gt;"));
 });

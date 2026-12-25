@@ -6,12 +6,15 @@ import {
   buildSmsUrl,
   buildWhatsAppUrl,
 } from "@/lib/admin/communications";
-import { writeAdminAuditLog } from "@/lib/data/repository";
+import {
+  listFollowUpPaymentAttempts,
+  writeAdminAuditLog,
+} from "@/lib/data/repository";
 import {
   getAutomatedChannelConfigStatus,
-  sendAutomatedEmail,
   sendAutomatedWhatsAppText,
 } from "@/lib/notifications/dispatch";
+import { dispatchRetryPaymentEmail } from "@/lib/notifications/retry-payment-email";
 import { ensureActiveRetryPaymentForRegistration } from "@/lib/payments/retry-order";
 import { requireAdminSession } from "@/lib/security/admin-guard";
 import { getClientIp } from "@/lib/security/rate-limit";
@@ -21,7 +24,10 @@ const shareLinkSchema = z.object({
     .string()
     .trim()
     .toUpperCase()
-    .regex(/^TS1-[A-Z0-9]{6,12}$/, "Invalid Registration ID."),
+    .regex(/^TS1-[A-Z0-9]{6,12}$/, "Invalid Registration ID.")
+    .optional(),
+  bulk: z.boolean().optional().default(false),
+  onlyUnsent: z.boolean().optional().default(true),
   channel: z
     .enum(["whatsapp", "sms", "email", "copy", "auto_email", "auto_whatsapp"])
     .optional()
@@ -43,16 +49,97 @@ export async function POST(request: Request) {
   }
 
   const parsed = shareLinkSchema.safeParse(body);
-  if (!parsed.success) {
+  if (!parsed.success || (!parsed.data.bulk && !parsed.data.registrationId)) {
     return NextResponse.json(
-      { error: "Provide a valid Registration ID." },
+      { error: "Provide a valid Registration ID or bulk=true." },
       { status: 400 }
     );
   }
 
   try {
+    // Bulk auto-email all pending / failed registrations from support@thestage1.com
+    if (parsed.data.bulk) {
+      const channelStatus = getAutomatedChannelConfigStatus();
+      if (!channelStatus.emailConfigured) {
+        return NextResponse.json(
+          {
+            error:
+              "Automated email transport is not configured (set SMTP_PASS for support@thestage1.com).",
+            channelStatus,
+          },
+          { status: 400 }
+        );
+      }
+
+      const followUps = await listFollowUpPaymentAttempts(100);
+      let sentCount = 0;
+      let skippedCount = 0;
+      const errors: string[] = [];
+
+      for (const item of followUps) {
+        const regId = item.participant?.registration_id;
+        if (!regId || !item.participant?.email) {
+          skippedCount += 1;
+          continue;
+        }
+        if (
+          parsed.data.onlyUnsent &&
+          typeof item.raw_metadata?.retryEmailSentAt === "string"
+        ) {
+          skippedCount += 1;
+          continue;
+        }
+
+        const prepared = await ensureActiveRetryPaymentForRegistration({
+          registrationId: regId,
+          sharedViaChannel: "auto_email",
+        });
+        if (!prepared || prepared.participant.payment_status === "paid") {
+          skippedCount += 1;
+          continue;
+        }
+
+        const emailRes = await dispatchRetryPaymentEmail({
+          participant: prepared.participant,
+          attempt: prepared.attempt,
+          statusUrl: prepared.statusUrl,
+        });
+        if (emailRes.sent) {
+          sentCount += 1;
+        } else {
+          errors.push(`${regId}: ${emailRes.error || "Email failed"}`);
+        }
+      }
+
+      await writeAdminAuditLog({
+        adminUserId: admin.userId,
+        adminEmail: admin.email,
+        action: "ADMIN_BULK_EMAIL_RETRY_LINKS",
+        targetTable: "payment_attempts",
+        targetId: `bulk:${sentCount}_emailed`,
+        newState: {
+          targeted: followUps.length,
+          sentCount,
+          skippedCount,
+          errorCount: errors.length,
+        },
+        reason: `Sent retry payment links via support@thestage1.com to ${sentCount} pending/failed participant(s)`,
+        ipAddress: getClientIp(request.headers),
+      });
+
+      return NextResponse.json({
+        ok: true,
+        bulk: true,
+        targeted: followUps.length,
+        sentCount,
+        skippedCount,
+        errors: errors.slice(0, 10),
+        channelStatus,
+      });
+    }
+
     const prepared = await ensureActiveRetryPaymentForRegistration({
-      registrationId: parsed.data.registrationId,
+      registrationId: parsed.data.registrationId!,
       forceNewAttempt: parsed.data.forceNewAttempt,
       sharedViaChannel: parsed.data.channel,
     });
@@ -93,12 +180,17 @@ export async function POST(request: Request) {
 
     let autoSendResult: { sent: boolean; detail?: string } | null = null;
     if (parsed.data.channel === "auto_email") {
-      const sent = await sendAutomatedEmail({
-        to: prepared.participant.email,
-        subject: content.emailSubject,
-        text: content.emailBody,
+      const emailRes = await dispatchRetryPaymentEmail({
+        participant: prepared.participant,
+        attempt: prepared.attempt,
+        statusUrl: prepared.statusUrl,
       });
-      autoSendResult = { sent: sent.ok, detail: sent.error };
+      autoSendResult = {
+        sent: emailRes.sent,
+        detail: emailRes.sent
+          ? `Payment link emailed directly from support@thestage1.com to ${prepared.participant.email}.`
+          : emailRes.error,
+      };
     } else if (parsed.data.channel === "auto_whatsapp") {
       const sent = await sendAutomatedWhatsAppText({
         toPhone: prepared.participant.whatsapp || prepared.participant.mobile,
@@ -120,6 +212,7 @@ export async function POST(request: Request) {
         checkoutCreated: prepared.checkoutCreated,
         merchantReferenceId: prepared.attempt?.merchant_reference_id ?? null,
         statusUrl: prepared.statusUrl,
+        autoEmailSent: autoSendResult?.sent ?? false,
       },
       reason: `Prepared retry payment link for ${prepared.participant.registration_id} via ${parsed.data.channel}`,
       ipAddress: getClientIp(request.headers),

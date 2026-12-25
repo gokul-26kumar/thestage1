@@ -9,6 +9,7 @@ import {
   Download,
   ImageIcon,
   Loader2,
+  Mail,
   RefreshCw,
   Send,
   Ticket,
@@ -84,6 +85,7 @@ export function DashboardOverviewClient({
   const [showCashModal, setShowCashModal] = useState(false);
   const [shareTarget, setShareTarget] = useState<ShareLinkTarget | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteParticipantTarget | null>(null);
+  const [emailingKey, setEmailingKey] = useState<string | null>(null);
 
   const refreshDashboard = useCallback(async (quiet = false) => {
     if (!quiet) setRefreshing(true);
@@ -157,6 +159,49 @@ export function DashboardOverviewClient({
       setError("Network error while updating payment status.");
     } finally {
       setActingRef(null);
+    }
+  };
+
+  const handleAutoEmailRetryLink = async (registrationId?: string) => {
+    const key = registrationId || "bulk-email-pending";
+    setEmailingKey(key);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/payments/share-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          registrationId
+            ? { registrationId, channel: "auto_email" }
+            : { bulk: true, onlyUnsent: true }
+        ),
+      });
+      const json = (await res.json()) as {
+        error?: string;
+        bulk?: boolean;
+        sentCount?: number;
+        skippedCount?: number;
+        autoSendResult?: { sent: boolean; detail?: string } | null;
+      };
+      if (!res.ok) {
+        setError(json.error || "Unable to send payment link email.");
+        return;
+      }
+      if (json.bulk) {
+        setFeedback(
+          `Emailed payment links from support@thestage1.com to ${json.sentCount ?? 0} pending runner(s) (${json.skippedCount ?? 0} skipped).`
+        );
+      } else if (json.autoSendResult?.sent) {
+        setFeedback(json.autoSendResult.detail || "Payment link email sent.");
+      } else {
+        setError(json.autoSendResult?.detail || "Payment link email could not be sent.");
+      }
+      await refreshDashboard(true);
+    } catch {
+      setError("Network error while sending payment link email.");
+    } finally {
+      setEmailingKey(null);
     }
   };
 
@@ -587,15 +632,32 @@ export function DashboardOverviewClient({
                 Failed &amp; Unpaid Registrations ({failedFollowUps.length})
               </h2>
               <p className="mt-0.5 text-xs text-zinc-400">
-                Share a direct payment link via WhatsApp, SMS / Message, or Email so they can retry &amp; unlock their Race Pass.
+                Reshare direct Cashfree payment links directly via email from support@thestage1.com, WhatsApp, or SMS.
               </p>
             </div>
-            <Link
-              href="/admin/payments"
-              className="text-xs font-semibold text-[#FF5656] hover:underline"
-            >
-              View All Payments →
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              {channelStatus?.emailConfigured && (
+                <button
+                  type="button"
+                  disabled={emailingKey === "bulk-email-pending"}
+                  onClick={() => void handleAutoEmailRetryLink()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-95 disabled:opacity-60"
+                >
+                  {emailingKey === "bulk-email-pending" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Mail className="h-3.5 w-3.5" />
+                  )}
+                  Auto-Email Unsent Pending (support@thestage1.com)
+                </button>
+              )}
+              <Link
+                href="/admin/payments"
+                className="text-xs font-semibold text-[#FF5656] hover:underline"
+              >
+                View All Payments →
+              </Link>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -631,10 +693,37 @@ export function DashboardOverviewClient({
                         {formatInrFromPaise(item.amount)}
                       </td>
                       <td className="py-3 pr-3">
-                        <StatusBadge status={item.payment_status} />
+                        <div className="flex flex-col items-start gap-1">
+                          <StatusBadge status={item.payment_status} />
+                          {typeof item.raw_metadata?.retryEmailSentAt === "string" && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
+                              <Mail className="h-2.5 w-2.5" />
+                              Emailed{" "}
+                              {new Date(item.raw_metadata.retryEmailSentAt).toLocaleDateString(
+                                "en-IN"
+                              )}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 text-right">
-                        <div className="inline-flex items-center justify-end gap-1.5">
+                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                          {channelStatus?.emailConfigured && (
+                            <button
+                              type="button"
+                              disabled={emailingKey === p.registration_id}
+                              onClick={() => void handleAutoEmailRetryLink(p.registration_id)}
+                              className="inline-flex items-center gap-1 rounded-xl bg-sky-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-sky-500 disabled:opacity-60"
+                              title="Auto-send formal payment link email from support@thestage1.com"
+                            >
+                              {emailingKey === p.registration_id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <Mail className="h-3 w-3" />
+                              )}
+                              Email Link
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() =>
@@ -650,7 +739,7 @@ export function DashboardOverviewClient({
                             className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-1.5 text-[11px] font-bold text-black hover:bg-amber-400"
                           >
                             <Send className="h-3 w-3" />
-                            Share via WA / SMS / Mail
+                            WA / SMS / More
                           </button>
                           <button
                             type="button"

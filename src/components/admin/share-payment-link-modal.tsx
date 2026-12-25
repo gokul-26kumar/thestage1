@@ -266,9 +266,14 @@ export function SharePaymentLinkModal({
                       onClick={() =>
                         void generateLink(target.registrationId, "auto_email", false)
                       }
-                      className="rounded-xl border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:opacity-95 disabled:opacity-60"
                     >
-                      Auto-Send Email Now
+                      {loading ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Mail className="h-3.5 w-3.5" />
+                      )}
+                      Auto-Send Formal Email from support@thestage1.com
                     </button>
                   )}
                   {data.channelStatus.whatsappConfigured && (

@@ -12,7 +12,7 @@ import { renderRacePassPdfBuffer } from "@/lib/race-pass/pdf";
 import { createStatusToken } from "@/lib/security/status-token";
 import type { ParticipantRecord, PaymentAttemptRecord } from "@/lib/types";
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
